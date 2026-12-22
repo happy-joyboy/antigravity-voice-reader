@@ -22,6 +22,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "idle_timeout_min": 15,
     "idle_action": "unload",
     "show_mini_art": True,
+    "show_compose_box": False,
 }
 
 
@@ -40,7 +41,7 @@ def migrate_config(raw: dict[str, Any]) -> dict[str, Any]:
     if raw.get("voicevox_speaker") is not None:
         voices["voicevox"] = str(raw["voicevox_speaker"])
 
-    for key in ("auto_read", "speed", "skip_code_blocks", "pause_sec", "port", "voicevox_url", "idle_timeout_min", "idle_action", "show_mini_art"):
+    for key in ("auto_read", "speed", "skip_code_blocks", "pause_sec", "port", "voicevox_url", "idle_timeout_min", "idle_action", "show_mini_art", "show_compose_box"):
         if key in raw and raw[key] is not None:
             cfg[key] = raw[key]
 
@@ -99,6 +100,8 @@ def apply_config_patch(cfg: dict[str, Any], patch: dict[str, Any], valid_backend
         out["idle_action"] = str(patch["idle_action"])
     if "show_mini_art" in patch and patch["show_mini_art"] is not None:
         out["show_mini_art"] = bool(patch["show_mini_art"])
+    if "show_compose_box" in patch and patch["show_compose_box"] is not None:
+        out["show_compose_box"] = bool(patch["show_compose_box"])
 
     out["voices"] = voices
     return out

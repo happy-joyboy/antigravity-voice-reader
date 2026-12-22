@@ -5,6 +5,7 @@ import {
 } from '@modelcontextprotocol/ext-apps';
 
 type VoiceOption = { id: string; label: string; group: string };
+type PickerItem = { value: string; label: string; group?: string };
 
 type BackendInfo = {
   id: string;
@@ -40,6 +41,7 @@ type State = {
     idle_timeout_min: number;
     idle_action: 'unload' | 'shutdown';
     show_mini_art: boolean;
+    show_compose_box: boolean;
   };
   backends: BackendInfo[];
   blocks: string[];
@@ -58,22 +60,172 @@ const $ = (id: string): HTMLElement => {
   return el;
 };
 
-const app = new App({ name: 'Voice Reader', version: '2.2.0' }, {});
+/* ---------- Soft rounded custom picker (replaces native <select>) ---------- */
+const allPickers: CustomPicker[] = [];
+
+class CustomPicker {
+  root: HTMLElement;
+  private trigger: HTMLButtonElement;
+  private labelEl: HTMLElement;
+  private panel: HTMLElement;
+  private searchEl: HTMLInputElement | null = null;
+  private listEl: HTMLElement;
+  private items: PickerItem[] = [];
+  private selected = '';
+  private placeholder = 'Select…';
+  private lastKey = '';
+  private onPick: (value: string) => void;
+
+  constructor(mountId: string, opts: { searchable?: boolean; placeholder?: string; onPick: (value: string) => void }) {
+    this.onPick = opts.onPick;
+    this.placeholder = opts.placeholder || 'Select…';
+    this.root = $(mountId);
+    this.root.className = 'picker';
+
+    this.trigger = document.createElement('button');
+    this.trigger.type = 'button';
+    this.trigger.className = 'picker-trigger';
+    this.labelEl = document.createElement('span');
+    this.labelEl.className = 'picker-label';
+    this.labelEl.textContent = this.placeholder;
+    const chev = document.createElement('span');
+    chev.className = 'picker-chev';
+    chev.textContent = '▾';
+    this.trigger.append(this.labelEl, chev);
+    this.trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggle();
+    });
+
+    this.panel = document.createElement('div');
+    this.panel.className = 'picker-panel';
+    this.panel.hidden = true;
+    this.panel.addEventListener('click', (e) => e.stopPropagation());
+
+    if (opts.searchable) {
+      this.searchEl = document.createElement('input');
+      this.searchEl.type = 'text';
+      this.searchEl.className = 'picker-search';
+      this.searchEl.placeholder = 'Search…';
+      this.searchEl.addEventListener('input', () => this.renderList());
+      this.panel.appendChild(this.searchEl);
+    }
+
+    this.listEl = document.createElement('div');
+    this.listEl.className = 'picker-list';
+    this.panel.appendChild(this.listEl);
+
+    this.root.append(this.trigger, this.panel);
+    allPickers.push(this);
+  }
+
+  toggle() {
+    const opening = this.panel.hidden;
+    for (const p of allPickers) if (p !== this) p.close();
+    this.panel.hidden = !opening;
+    this.root.classList.toggle('open', opening);
+    if (opening && this.searchEl) {
+      this.searchEl.value = '';
+      this.renderList();
+      window.setTimeout(() => this.searchEl?.focus(), 0);
+    } else if (opening) {
+      this.renderList();
+    }
+  }
+
+  close() {
+    this.panel.hidden = true;
+    this.root.classList.remove('open');
+  }
+
+  setOptions(items: PickerItem[], selectedValue: string, placeholder?: string) {
+    if (placeholder !== undefined) this.placeholder = placeholder;
+    this.selected = selectedValue;
+    const key = items.map((i) => `${i.value}:${i.label}:${i.group || ''}`).join('|');
+    const changed = key !== this.lastKey;
+    if (changed) {
+      this.lastKey = key;
+      this.items = items;
+      if (!this.panel.hidden) this.renderList();
+    }
+    const match = this.items.find((i) => i.value === selectedValue);
+    this.labelEl.textContent = match ? match.label : this.placeholder;
+  }
+
+  private renderList() {
+    const q = (this.searchEl?.value || '').trim().toLowerCase();
+    const filtered = q
+      ? this.items.filter((i) => i.label.toLowerCase().includes(q) || i.value.toLowerCase().includes(q) || (i.group || '').toLowerCase().includes(q))
+      : this.items;
+    this.listEl.innerHTML = '';
+    if (!filtered.length) {
+      const empty = document.createElement('div');
+      empty.className = 'picker-empty';
+      empty.textContent = q ? 'No matches' : 'No options available';
+      this.listEl.appendChild(empty);
+      return;
+    }
+
+    const groups = new Map<string, PickerItem[]>();
+    for (const item of filtered) {
+      const g = item.group || '';
+      const arr = groups.get(g) || [];
+      arr.push(item);
+      groups.set(g, arr);
+    }
+    for (const [gName, list] of groups.entries()) {
+      if (gName) {
+        const hdr = document.createElement('div');
+        hdr.className = 'picker-group';
+        hdr.textContent = `${gName} (${list.length})`;
+        this.listEl.appendChild(hdr);
+      }
+      for (const item of list) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = item.value === this.selected ? 'picker-item selected' : 'picker-item';
+        const lbl = document.createElement('span');
+        lbl.textContent = item.label;
+        const chk = document.createElement('span');
+        chk.className = 'chk';
+        chk.textContent = item.value === this.selected ? '✓' : '';
+        btn.append(lbl, chk);
+        btn.addEventListener('click', () => {
+          this.selected = item.value;
+          this.labelEl.textContent = item.label;
+          this.close();
+          this.onPick(item.value);
+        });
+        this.listEl.appendChild(btn);
+      }
+    }
+  }
+}
+
+document.addEventListener('click', () => { for (const p of allPickers) p.close(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') for (const p of allPickers) p.close(); });
+
+/* ---------- App state ---------- */
+const app = new App({ name: 'Voice Reader', version: '2.3.0' }, {});
 let state: State | null = null;
 let selected = new Set<number>();
 let lastBlocksKey = '';
-let lastVoiceKey = '';
-let lastHistoryKey = '';
 let lastBackendsKey = '';
 let isDraggingSpeed = false;
 let isDraggingPause = false;
 let isCompact = false;
+let pasteOpen = false;
 let artTimer: number | null = null;
 let artTick = 0;
 let es: EventSource | null = null;
 let sseConnected = false;
 let fallbackTimer: number | null = null;
 let toastTimer: number | null = null;
+
+let voicePicker: CustomPicker;
+let historyPicker: CustomPicker;
+let idleMinPicker: CustomPicker;
+let idleActPicker: CustomPicker;
 
 function setError(msg: string | null) {
   $('error-text').textContent = msg || '';
@@ -88,32 +240,11 @@ function toast(msg: string, isErr = false) {
   toastTimer = window.setTimeout(() => { el.className = 'toast'; }, 2200);
 }
 
-const GRAFFITI_PLAYING = [
-  '█░█ █▀█ █ █▀▀ █▀▀',
-  '▀▄▀ █▄█ █ █▄▄ ██▄',
-  '   ON  AIR  //',
-].join('\n');
-
-const GRAFFITI_IDLE = [
-  '╔═╗ ╔═╗ ╦ ╔═╗ ╔═╗',
-  '║ ║ ║ ║ ║ ║   ║╣ ',
-  ' ▀  ╚═╝ ╩ ╚═╝ ╚═╝',
-].join('\n');
-
-const GRAFFITI_PAUSED = [
-  '┌───────────────┐',
-  '│ [◉] ═════ [◉] │',
-  '│   P A U S E   │',
-  '└───────────────┘',
-].join('\n');
-
-const GRAFFITI_SLEEP = [
-  '                 ',
-  '  ( - _ - ) zZz  ',
-  '   SERVER  OFF   ',
-  '                 ',
-].join('\n');
-
+/* ---------- Mini ASCII / Graffiti Visualizer ---------- */
+const GRAFFITI_PLAYING = ['█░█ █▀█ █ █▀▀ █▀▀', '▀▄▀ █▄█ █ █▄▄ ██▄', '   ON  AIR  //'].join('\n');
+const GRAFFITI_IDLE = ['╔═╗ ╔═╗ ╦ ╔═╗ ╔═╗', '║ ║ ║ ║ ║ ║   ║╣ ', ' ▀  ╚═╝ ╩ ╚═╝ ╚═╝'].join('\n');
+const GRAFFITI_PAUSED = ['┌───────────────┐', '│ [◉] ═════ [◉] │', '│   P A U S E   │', '└───────────────┘'].join('\n');
+const GRAFFITI_SLEEP = ['                 ', '  ( - _ - ) zZz  ', '   SERVER  OFF   ', '                 '].join('\n');
 const BARS = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
 
 function drawMiniFrame() {
@@ -148,9 +279,9 @@ function drawMiniFrame() {
       const v = Math.abs(Math.sin(artTick * 0.42 + i * 0.65)) * 0.72 + Math.abs(Math.cos(artTick * 0.27 - i * 0.4)) * 0.28;
       eq += BARS[Math.min(BARS.length - 1, Math.floor(v * BARS.length))];
     }
-    const pulse = artTick % 4 === 0 ? '‹‹ ' : artTick % 4 === 1 ? '‹  ' : artTick % 4 === 2 ? '   ' : '  ‹';
-    const pulseR = artTick % 4 === 0 ? ' ››' : artTick % 4 === 1 ? '  ›' : artTick % 4 === 2 ? '   ' : '›  ';
-    wave.textContent = `${pulse}${eq}${pulseR}`;
+    const pL = artTick % 4 === 0 ? '‹‹ ' : artTick % 4 === 1 ? '‹  ' : artTick % 4 === 2 ? '   ' : '  ‹';
+    const pR = artTick % 4 === 0 ? ' ››' : artTick % 4 === 1 ? '  ›' : artTick % 4 === 2 ? '   ' : '›  ';
+    wave.textContent = `${pL}${eq}${pR}`;
     const idx = state?.currentIndex ?? -1;
     cap.textContent = idx >= 0 && state?.blocks[idx] ? state.blocks[idx] : 'Speaking…';
     artTick++;
@@ -158,8 +289,7 @@ function drawMiniFrame() {
   }
   art.textContent = GRAFFITI_IDLE;
   const phase = artTick % 12;
-  const calm = Array.from({ length: 18 }, (_, i) => ((i + phase) % 6 === 0 ? '∼' : (i + phase) % 3 === 0 ? '·' : ' ')).join('');
-  wave.textContent = calm;
+  wave.textContent = Array.from({ length: 18 }, (_, i) => ((i + phase) % 6 === 0 ? '∼' : (i + phase) % 3 === 0 ? '·' : ' ')).join('');
   const bk = state ? activeBackend(state) : undefined;
   cap.textContent = bk ? `${bk.name} · Ready` : 'Ready';
   artTick++;
@@ -168,16 +298,19 @@ function drawMiniFrame() {
 function syncMiniArt() {
   const show = isCompact && (state?.config?.show_mini_art !== false);
   $('mini-stage').hidden = !show;
-  const shouldAnimate = show && !document.hidden;
-  if (shouldAnimate) {
+  if (show && !document.hidden) {
     drawMiniFrame();
-    if (artTimer === null) {
-      artTimer = window.setInterval(drawMiniFrame, state?.isPlaying ? 90 : 380);
-    }
+    if (artTimer === null) artTimer = window.setInterval(drawMiniFrame, state?.isPlaying ? 90 : 380);
   } else if (artTimer !== null) {
     window.clearInterval(artTimer);
     artTimer = null;
   }
+}
+
+function syncComposeVisibility() {
+  const show = Boolean(state?.config?.show_compose_box) || pasteOpen;
+  $('compose-card').hidden = !show;
+  $('btn-toggle-paste').textContent = show ? '− Paste' : '+ Paste';
 }
 
 function disconnectSSE() {
@@ -192,7 +325,7 @@ function activeBackend(st: State): BackendInfo | undefined {
 
 function updateSelectedMeta() {
   const total = state?.blocks.length ?? 0;
-  $('selected-count').textContent = `${selected.size} / ${total} selected`;
+  $('selected-count').textContent = `${selected.size} / ${total}`;
   ($('btn-play-selected') as HTMLButtonElement).disabled = selected.size === 0 || total === 0;
 }
 
@@ -206,14 +339,17 @@ function renderBackends(backends: BackendInfo[], activeId: string) {
     sw.innerHTML = '';
     pwr.innerHTML = '';
     for (const b of backends) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.dataset.backend = b.id;
-      btn.textContent = b.name;
-      btn.addEventListener('click', () => {
-        void runTool('update_config', { backend: b.id }, `Engine: ${b.name}`);
-      });
-      sw.appendChild(btn);
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'engine-chip';
+      chip.dataset.backend = b.id;
+      const dot = document.createElement('span');
+      dot.className = 'chip-dot';
+      const lbl = document.createElement('span');
+      lbl.textContent = b.name;
+      chip.append(dot, lbl);
+      chip.addEventListener('click', () => { void runTool('update_config', { backend: b.id }, `Engine: ${b.name}`); });
+      sw.appendChild(chip);
 
       const row = document.createElement('div');
       row.className = 'pwr-row';
@@ -234,20 +370,19 @@ function renderBackends(backends: BackendInfo[], activeId: string) {
         const cur = state?.backends.find((x) => x.id === b.id);
         const action = cur?.loaded ? 'unload' : 'load';
         actBtn.disabled = true;
-        void runTool('backend_action', { backend: b.id, action }, `${b.name}: ${action}`).finally(() => {
-          actBtn.disabled = false;
-        });
+        void runTool('backend_action', { backend: b.id, action }, `${b.name}: ${action}`).finally(() => { actBtn.disabled = false; });
       });
       row.append(meta, actBtn);
       pwr.appendChild(row);
     }
   }
 
-  sw.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.backend === activeId);
-  });
-
   for (const b of backends) {
+    const chip = sw.querySelector<HTMLButtonElement>(`.engine-chip[data-backend="${b.id}"]`);
+    if (chip) {
+      chip.classList.toggle('active', b.id === activeId);
+      chip.querySelector('.chip-dot')?.classList.toggle('on', b.loaded);
+    }
     const row = pwr.querySelector<HTMLElement>(`.pwr-row[data-backend="${b.id}"]`);
     if (!row) continue;
     const status = row.querySelector<HTMLElement>('[data-role="status"]')!;
@@ -266,63 +401,6 @@ function renderBackends(backends: BackendInfo[], activeId: string) {
   }
 }
 
-function renderVoiceSelect(backend: BackendInfo | undefined, activeVoice: string) {
-  const sel = $('select-voice') as HTMLSelectElement;
-  const lbl = $('voice-select-label');
-  if (!backend) return;
-  lbl.textContent = `${backend.name} Voice (${backend.voiceCount})`;
-  const key = `${backend.id}|${backend.voices.map((v) => v.id).join(',')}`;
-  if (key !== lastVoiceKey) {
-    lastVoiceKey = key;
-    sel.innerHTML = '';
-    if (!backend.voices.length) {
-      const o = document.createElement('option');
-      o.value = activeVoice;
-      o.textContent = backend.loaded ? 'No voices reported' : `${backend.loadLabel} ${backend.name} to list voices`;
-      sel.appendChild(o);
-    } else {
-      const groups = new Map<string, VoiceOption[]>();
-      for (const v of backend.voices) {
-        const list = groups.get(v.group) || [];
-        list.push(v);
-        groups.set(v.group, list);
-      }
-      for (const [gName, items] of groups.entries()) {
-        const og = document.createElement('optgroup');
-        og.label = `${gName} (${items.length})`;
-        for (const v of items) {
-          const o = document.createElement('option');
-          o.value = v.id;
-          o.textContent = v.label;
-          og.appendChild(o);
-        }
-        sel.appendChild(og);
-      }
-    }
-  }
-  if (document.activeElement !== sel && activeVoice && sel.value !== activeVoice) {
-    sel.value = activeVoice;
-  }
-}
-
-function renderHistory(history: HistoryItem[]) {
-  const key = history.map((h) => `${h.id}:${h.count}`).join('|');
-  if (key === lastHistoryKey) return;
-  lastHistoryKey = key;
-  const sel = $('select-history') as HTMLSelectElement;
-  sel.innerHTML = '';
-  const ph = document.createElement('option');
-  ph.value = '';
-  ph.textContent = history.length ? `Recent replies (${history.length})` : 'No replies yet';
-  sel.appendChild(ph);
-  for (const h of history) {
-    const o = document.createElement('option');
-    o.value = h.id;
-    o.textContent = `${h.title} (${h.count} blk) — ${h.preview.slice(0, 36)}`;
-    sel.appendChild(o);
-  }
-}
-
 function patchBlocks(blocks: string[], currentIndex: number, pausedIndex: number, isPlaying: boolean, isPaused: boolean) {
   const list = $('blocks-list');
   const key = JSON.stringify(blocks);
@@ -333,7 +411,7 @@ function patchBlocks(blocks: string[], currentIndex: number, pausedIndex: number
     if (!blocks.length) {
       const empty = document.createElement('div');
       empty.className = 'empty-state';
-      empty.textContent = 'No blocks loaded yet. Paste text above or finish a chat reply.';
+      empty.textContent = 'No blocks loaded yet. Finish a chat reply or click + Paste.';
       list.appendChild(empty);
       updateSelectedMeta();
       return;
@@ -344,9 +422,7 @@ function patchBlocks(blocks: string[], currentIndex: number, pausedIndex: number
       row.dataset.idx = String(idx);
 
       const chk = document.createElement('input');
-      chk.type = 'checkbox';
-      chk.className = 'block-chk';
-      chk.checked = selected.has(idx);
+      chk.type = 'checkbox'; chk.className = 'block-chk'; chk.checked = selected.has(idx);
       chk.setAttribute('aria-label', `Select block ${idx + 1}`);
       chk.addEventListener('change', () => {
         if (chk.checked) selected.add(idx); else selected.delete(idx);
@@ -360,7 +436,7 @@ function patchBlocks(blocks: string[], currentIndex: number, pausedIndex: number
       const body = document.createElement('span');
       body.className = 'block-text';
       body.textContent = txt;
-      body.title = 'Click to play from this block';
+      body.title = 'Click to play from this block to the end';
       body.addEventListener('click', () => { void runTool('play_blocks', { start_index: idx }, `Playing from #${idx + 1}`); });
 
       const btnOne = document.createElement('button');
@@ -368,12 +444,7 @@ function patchBlocks(blocks: string[], currentIndex: number, pausedIndex: number
       btnOne.title = 'Play only this block';
       btnOne.addEventListener('click', () => { void runTool('play_blocks', { indices: [idx] }, `Playing #${idx + 1}`); });
 
-      const btnFrom = document.createElement('button');
-      btnFrom.type = 'button'; btnFrom.className = 'icon-btn'; btnFrom.textContent = '▶▶';
-      btnFrom.title = 'Play from here to end';
-      btnFrom.addEventListener('click', () => { void runTool('play_blocks', { start_index: idx }, `From #${idx + 1}`); });
-
-      row.append(chk, num, body, btnOne, btnFrom);
+      row.append(chk, num, body, btnOne);
       list.appendChild(row);
     });
   }
@@ -412,8 +483,36 @@ function render(next: State | null | undefined) {
   autoBtn.textContent = cfg.auto_read ? 'Auto On' : 'Auto Off';
 
   renderBackends(next.backends || [], bk?.id || cfg.backend);
-  renderVoiceSelect(bk, voiceId);
-  renderHistory(next.history || []);
+  $('voice-select-label').textContent = bk ? `${bk.name} Voice (${bk.voiceCount})` : 'Voice';
+  voicePicker.setOptions(
+    (bk?.voices || []).map((v) => ({ value: v.id, label: v.label, group: v.group })),
+    voiceId,
+    bk?.loaded ? 'Select a voice…' : `${bk?.loadLabel || 'Load'} ${bk?.name || 'engine'} to list voices`,
+  );
+
+  historyPicker.setOptions(
+    (next.history || []).map((h) => ({ value: h.id, label: `${h.title} (${h.count}) — ${h.preview.slice(0, 38)}` })),
+    '',
+    next.history?.length ? `Recent replies (${next.history.length})` : 'No replies yet',
+  );
+
+  idleMinPicker.setOptions(
+    [
+      { value: '0', label: 'Never' },
+      { value: '5', label: '5 minutes' },
+      { value: '15', label: '15 minutes' },
+      { value: '30', label: '30 minutes' },
+      { value: '60', label: '60 minutes' },
+    ],
+    String(cfg.idle_timeout_min ?? 15),
+  );
+  idleActPicker.setOptions(
+    [
+      { value: 'unload', label: 'Unload models (free RAM)' },
+      { value: 'shutdown', label: 'Shut down server completely' },
+    ],
+    cfg.idle_action || 'unload',
+  );
 
   const dStatus = $('pwr-daemon-status');
   const dBtn = $('btn-pwr-daemon') as HTMLButtonElement;
@@ -422,19 +521,13 @@ function render(next: State | null | undefined) {
   dBtn.textContent = online ? 'Shut Down All' : 'Start Server';
   dBtn.className = online ? 'btn-sm btn-danger' : 'btn-sm btn-accent';
 
-  const idleMin = $('select-idle-min') as HTMLSelectElement;
-  if (document.activeElement !== idleMin) idleMin.value = String(cfg.idle_timeout_min ?? 15);
-  const idleAct = $('select-idle-action') as HTMLSelectElement;
-  if (document.activeElement !== idleAct) idleAct.value = cfg.idle_action || 'unload';
-
   const speedEl = $('slider-speed') as HTMLInputElement;
   if (!isDraggingSpeed) { speedEl.value = String(cfg.speed ?? 1.0); $('val-speed').textContent = `${Number(speedEl.value).toFixed(2)}x`; }
   const pauseEl = $('slider-pause') as HTMLInputElement;
   if (!isDraggingPause) { pauseEl.value = String(cfg.pause_sec ?? 0.18); $('val-pause').textContent = `${Number(pauseEl.value).toFixed(2)}s`; }
-  const skipEl = $('chk-skip-code') as HTMLInputElement;
-  if (document.activeElement !== skipEl) skipEl.checked = Boolean(cfg.skip_code_blocks);
-  const miniArtEl = $('chk-mini-art') as HTMLInputElement;
-  if (document.activeElement !== miniArtEl) miniArtEl.checked = cfg.show_mini_art !== false;
+  ($('chk-skip-code') as HTMLInputElement).checked = Boolean(cfg.skip_code_blocks);
+  ($('chk-compose-box') as HTMLInputElement).checked = Boolean(cfg.show_compose_box);
+  ($('chk-mini-art') as HTMLInputElement).checked = cfg.show_mini_art !== false;
 
   const playBtn = $('btn-play-pause') as HTMLButtonElement;
   if (next.isPlaying) { playBtn.textContent = 'Pause'; playBtn.dataset.mode = 'pause'; }
@@ -449,7 +542,7 @@ function render(next: State | null | undefined) {
 
   setError(next.lastError || null);
   patchBlocks(next.blocks || [], next.currentIndex, next.pausedIndex, next.isPlaying, next.isPaused);
-  // Adjust animation cadence when switching between playing and idle
+  syncComposeVisibility();
   if (artTimer !== null) { window.clearInterval(artTimer); artTimer = null; }
   syncMiniArt();
   if (online) connectSSE(cfg.port || 8765); else disconnectSSE();
@@ -461,18 +554,14 @@ async function runTool(name: string, args: Record<string, unknown> = {}, okToast
     const sc = res?.structuredContent as unknown as State | undefined;
     if (res?.isError || (sc && sc.ok === false)) {
       const msg = sc?.lastError || (res?.content?.[0] && 'text' in res.content[0] ? String(res.content[0].text) : '') || `${name} failed`;
-      setError(msg);
-      toast(msg, true);
-      return false;
+      setError(msg); toast(msg, true); return false;
     }
     if (sc && sc.config) render(sc);
     if (okToast) toast(okToast, false);
     return true;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    setError(msg);
-    toast(msg, true);
-    return false;
+    setError(msg); toast(msg, true); return false;
   }
 }
 
@@ -485,10 +574,7 @@ function connectSSE(port: number) {
       if (fallbackTimer !== null) { window.clearInterval(fallbackTimer); fallbackTimer = null; }
     };
     es.onmessage = (ev) => {
-      try {
-        const data = JSON.parse(ev.data) as State;
-        if (data && data.config) render(data);
-      } catch { /* ignore */ }
+      try { const data = JSON.parse(ev.data) as State; if (data && data.config) render(data); } catch { /* ignore */ }
     };
     es.onerror = () => {
       sseConnected = false;
@@ -497,10 +583,28 @@ function connectSSE(port: number) {
         fallbackTimer = window.setInterval(() => { if (!sseConnected && !document.hidden) void runTool('get_state'); }, 3000);
       }
     };
-  } catch { /* fallback omitted if EventSource unavailable */ }
+  } catch { /* ignore */ }
 }
 
 function wireUI() {
+  voicePicker = new CustomPicker('picker-voice', {
+    searchable: true,
+    placeholder: 'Select a voice…',
+    onPick: (voice) => { void runTool('update_config', { backend: state?.config.backend, voice }, `Voice: ${voice}`); },
+  });
+  historyPicker = new CustomPicker('picker-history', {
+    placeholder: 'No replies yet',
+    onPick: (entry_id) => { if (entry_id) void runTool('select_history', { entry_id }, 'Loaded reply'); },
+  });
+  idleMinPicker = new CustomPicker('picker-idle-min', {
+    placeholder: '15 minutes',
+    onPick: (v) => { const m = Number(v); void runTool('update_config', { idle_timeout_min: m }, m > 0 ? `Idle timer: ${m} min` : 'Auto-close disabled'); },
+  });
+  idleActPicker = new CustomPicker('picker-idle-action', {
+    placeholder: 'Unload models',
+    onPick: (idle_action) => { void runTool('update_config', { idle_action }, idle_action === 'shutdown' ? 'Shut down on idle' : 'Unload on idle'); },
+  });
+
   $('btn-auto').addEventListener('click', () => {
     const next = !(state?.config.auto_read ?? false);
     void runTool('update_config', { auto_read: next }, next ? 'Auto-Read On' : 'Auto-Read Off');
@@ -517,26 +621,23 @@ function wireUI() {
     d.hidden = !d.hidden;
     $('btn-toggle-settings').textContent = d.hidden ? 'Settings' : 'Hide Settings';
   });
+  $('btn-toggle-paste').addEventListener('click', () => {
+    pasteOpen = !pasteOpen;
+    if (!pasteOpen && state?.config.show_compose_box) {
+      state.config.show_compose_box = false;
+      void runTool('update_config', { show_compose_box: false }, 'Text box hidden');
+    }
+    syncComposeVisibility();
+    if (pasteOpen) ($('input-text') as HTMLTextAreaElement).focus();
+  });
   $('btn-retry-err').addEventListener('click', () => { void runTool('get_state', {}, 'Refreshed'); });
 
-  $('select-voice').addEventListener('change', (e) => {
-    const voice = (e.target as HTMLSelectElement).value;
-    void runTool('update_config', { backend: state?.config.backend, voice }, `Voice: ${voice}`);
-  });
   $('btn-pwr-daemon').addEventListener('click', () => {
     const btn = $('btn-pwr-daemon') as HTMLButtonElement;
     btn.disabled = true;
     const online = state?.daemonOnline !== false;
     if (online) disconnectSSE();
     void runTool(online ? 'shutdown_daemon' : 'start_daemon', {}, online ? 'Shut down cleanly' : 'Server started').finally(() => { btn.disabled = false; });
-  });
-  $('select-idle-min').addEventListener('change', (e) => {
-    const m = Number((e.target as HTMLSelectElement).value);
-    void runTool('update_config', { idle_timeout_min: m }, m > 0 ? `Idle timer: ${m} min` : 'Auto-close disabled');
-  });
-  $('select-idle-action').addEventListener('change', (e) => {
-    const act = (e.target as HTMLSelectElement).value;
-    void runTool('update_config', { idle_action: act }, act === 'shutdown' ? 'Shut down on idle' : 'Unload on idle');
   });
 
   const speedEl = $('slider-speed') as HTMLInputElement;
@@ -555,17 +656,18 @@ function wireUI() {
     const v = (e.target as HTMLInputElement).checked;
     void runTool('update_config', { skip_code_blocks: v }, v ? 'Skipping code' : 'Reading code');
   });
+  $('chk-compose-box').addEventListener('change', (e) => {
+    const v = (e.target as HTMLInputElement).checked;
+    if (state) state.config.show_compose_box = v;
+    pasteOpen = v;
+    syncComposeVisibility();
+    void runTool('update_config', { show_compose_box: v }, v ? 'Text box shown' : 'Text box hidden');
+  });
   $('chk-mini-art').addEventListener('change', (e) => {
     const v = (e.target as HTMLInputElement).checked;
     if (state) state.config.show_mini_art = v;
     syncMiniArt();
     void runTool('update_config', { show_mini_art: v }, v ? 'Mini art shown' : 'Mini art hidden');
-  });
-  $('select-history').addEventListener('change', (e) => {
-    const sel = e.target as HTMLSelectElement;
-    if (!sel.value) return;
-    void runTool('select_history', { entry_id: sel.value }, 'Loaded reply');
-    sel.value = '';
   });
 
   const ta = $('input-text') as HTMLTextAreaElement;
