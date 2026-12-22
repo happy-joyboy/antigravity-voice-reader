@@ -48,6 +48,7 @@ def _run_repl(
     pause_sec: float,
     replacements: dict[str, str] | None = None,
     skip_parens: bool = True,
+    skip_tables: bool = True,
 ) -> int:
     player = BlockPlayer()
     blocks: list[str] = []
@@ -89,6 +90,7 @@ def _run_repl(
                     path.read_text(encoding="utf-8"),
                     skip_code_blocks=skip_code,
                     skip_parentheses=skip_parens,
+                    skip_tables=skip_tables,
                     replacements=replacements,
                 )
                 _print_blocks(blocks)
@@ -102,6 +104,7 @@ def _run_repl(
                 line,
                 skip_code_blocks=skip_code,
                 skip_parentheses=skip_parens,
+                skip_tables=skip_tables,
                 replacements=replacements,
             )
             if blocks:
@@ -133,6 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-f", "--file", help="Read text/markdown from a file.")
     parser.add_argument("--keep-code", action="store_true", help="Do not skip fenced code blocks.")
     parser.add_argument("--keep-parens", action="store_true", help="Do not skip text inside parentheses.")
+    parser.add_argument("--keep-tables", action="store_true", help="Do not skip markdown or tab-separated tables.")
     parser.add_argument("--blocks", action="store_true", help="Print numbered blocks.")
     parser.add_argument("--only", help="Speak only selected 1-based blocks, e.g. '1,3-5'.")
     parser.add_argument("--from", dest="from_block", type=int, help="Speak starting from 1-based block N.")
@@ -172,8 +176,18 @@ def main(argv: list[str] | None = None) -> int:
             player.wait()
         return 0
     skip_parens = False if args.keep_parens else bool(cfg.get("skip_parentheses", True))
+    skip_tables = False if args.keep_tables else bool(cfg.get("skip_tables", True))
     if args.repl:
-        return _run_repl(backend, voice, args.speed, not args.keep_code, args.pause, cfg.get("replacements") or None, skip_parens=skip_parens)
+        return _run_repl(
+            backend,
+            voice,
+            args.speed,
+            not args.keep_code,
+            args.pause,
+            cfg.get("replacements") or None,
+            skip_parens=skip_parens,
+            skip_tables=skip_tables,
+        )
 
     raw = _read_input_text(args)
     if not raw.strip():
@@ -183,6 +197,7 @@ def main(argv: list[str] | None = None) -> int:
         raw,
         skip_code_blocks=not args.keep_code,
         skip_parentheses=skip_parens,
+        skip_tables=skip_tables,
         replacements=cfg.get("replacements") or None,
     )
     if not blocks:

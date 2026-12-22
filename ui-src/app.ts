@@ -50,6 +50,7 @@ type State = {
     speed: number;
     skip_code_blocks: boolean;
     skip_parentheses?: boolean;
+    skip_tables?: boolean;
     pause_sec: number;
     port: number;
     idle_timeout_min: number;
@@ -603,6 +604,7 @@ function render(next: State | null | undefined) {
   if (!isDraggingPause) { pauseEl.value = String(cfg.pause_sec ?? 0.18); $('val-pause').textContent = `${Number(pauseEl.value).toFixed(2)}s`; }
   ($('chk-skip-code') as HTMLInputElement).checked = Boolean(cfg.skip_code_blocks);
   ($('chk-skip-parens') as HTMLInputElement).checked = cfg.skip_parentheses !== false;
+  ($('chk-skip-tables') as HTMLInputElement).checked = cfg.skip_tables !== false;
   ($('chk-compose-box') as HTMLInputElement).checked = Boolean(cfg.show_compose_box);
   ($('chk-mini-art') as HTMLInputElement).checked = cfg.show_mini_art !== false;
 
@@ -736,6 +738,10 @@ function wireUI() {
   $('chk-skip-parens').addEventListener('change', (e) => {
     const v = (e.target as HTMLInputElement).checked;
     void runTool('update_config', { skip_parentheses: v }, v ? 'Skipping parentheses' : 'Reading parentheses');
+  });
+  $('chk-skip-tables').addEventListener('change', (e) => {
+    const v = (e.target as HTMLInputElement).checked;
+    void runTool('update_config', { skip_tables: v }, v ? 'Skipping tables' : 'Reading tables');
   });
   $('chk-compose-box').addEventListener('change', (e) => {
     const v = (e.target as HTMLInputElement).checked;

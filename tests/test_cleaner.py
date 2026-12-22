@@ -101,3 +101,35 @@ def test_skip_parentheses():
     kept = clean_markdown("Check settings (config.py).", skip_parentheses=False)
     assert "(config.py)" in kept
 
+
+def test_skip_tables():
+    md = (
+        "Summary before.\n\n"
+        "| Variant | Disk | Load |\n"
+        "| --- | ---: | ---: |\n"
+        "| FP32 | 311 MB | 0.63s |\n"
+        "| INT8 | 88 MB | 0.36s |\n\n"
+        "Summary after.\n"
+    )
+    out = clean_markdown(md, skip_tables=True)
+    assert "Summary before." in out
+    assert "Summary after." in out
+    assert "311 MB" not in out
+    assert "0.36s" not in out
+
+    tsv = (
+        "Benchmark results:\n"
+        "Variant\tDisk\tLoad time\tSynth time (8.4s audio)\tPeak amp\tProcess RSS (delta)\n"
+        "FP32 (kokoro-v1.0.onnx)\t311 MB\t0.63s\t2.53s (0.30x RTF)\t0.767\t637 MB (+569 MB)\n"
+        "INT8 (kokoro-v1.0.int8.onnx)\t88.1 MB\t0.36s (1.75× faster)\t2.39s (0.29x RTF)\t0.755\t419 MB (+350 MB)\n"
+        "Done.\n"
+    )
+    tsv_out = clean_markdown(tsv, skip_tables=True)
+    assert "Benchmark results:" in tsv_out
+    assert "Done." in tsv_out
+    assert "311 MB" not in tsv_out
+    assert "88.1 MB" not in tsv_out
+
+    kept = clean_markdown(md, skip_tables=False)
+    assert "311 MB" in kept
+

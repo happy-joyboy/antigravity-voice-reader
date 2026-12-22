@@ -18,6 +18,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "speed": 1.0,
     "skip_code_blocks": True,
     "skip_parentheses": True,
+    "skip_tables": True,
     "pause_sec": 0.18,
     "port": 8765,
     "voicevox_url": "http://127.0.0.1:50021",
@@ -44,7 +45,7 @@ def migrate_config(raw: dict[str, Any]) -> dict[str, Any]:
     if raw.get("voicevox_speaker") is not None:
         voices["voicevox"] = str(raw["voicevox_speaker"])
 
-    for key in ("auto_read", "speed", "skip_code_blocks", "skip_parentheses", "pause_sec", "port", "voicevox_url", "idle_timeout_min", "idle_action", "show_mini_art", "show_compose_box"):
+    for key in ("auto_read", "speed", "skip_code_blocks", "skip_parentheses", "skip_tables", "pause_sec", "port", "voicevox_url", "idle_timeout_min", "idle_action", "show_mini_art", "show_compose_box"):
         if key in raw and raw[key] is not None:
             cfg[key] = raw[key]
 
@@ -104,6 +105,8 @@ def apply_config_patch(cfg: dict[str, Any], patch: dict[str, Any], valid_backend
         out["skip_code_blocks"] = bool(patch["skip_code_blocks"])
     if "skip_parentheses" in patch and patch["skip_parentheses"] is not None:
         out["skip_parentheses"] = bool(patch["skip_parentheses"])
+    if "skip_tables" in patch and patch["skip_tables"] is not None:
+        out["skip_tables"] = bool(patch["skip_tables"])
     if "pause_sec" in patch and patch["pause_sec"] is not None:
         out["pause_sec"] = max(0.0, min(1.5, float(patch["pause_sec"])))
     if "idle_timeout_min" in patch and patch["idle_timeout_min"] is not None:

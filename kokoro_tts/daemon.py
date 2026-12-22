@@ -184,6 +184,7 @@ class VoiceDaemon:
             text,
             skip_code_blocks=bool(self.cfg.get("skip_code_blocks", True)),
             skip_parentheses=bool(self.cfg.get("skip_parentheses", True)),
+            skip_tables=bool(self.cfg.get("skip_tables", True)),
             replacements=self.cfg.get("replacements") or None,
         )
         if not blocks:

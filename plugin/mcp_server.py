@@ -192,6 +192,7 @@ def update_config(
     speed: float | None = None,
     skip_code_blocks: bool | None = None,
     skip_parentheses: bool | None = None,
+    skip_tables: bool | None = None,
     pause_sec: float | None = None,
     idle_timeout_min: int | None = None,
     idle_action: str | None = None,

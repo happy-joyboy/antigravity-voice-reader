@@ -26,6 +26,7 @@ _UNDER_EMPHASIS_RE = re.compile(r"(?<!\w)_([^_\n]+)_(?!\w)")
 _MULTISPACE_RE = re.compile(r"[ \t]+")
 _PAREN_RE = re.compile(r"\([^()\n]*\)|（[^（）\n]*）")
 _SPACE_BEFORE_PUNCT_RE = re.compile(r"\s+([,.;:!?])")
+_PIPE_ROW_RE = re.compile(r"^\s*\|.+\|\s*$")
 
 # Shorten multi-segment Unix & Windows file paths to their basename
 _UNIX_PATH_RE = re.compile(r"(?<!\w)(?:/[A-Za-z0-9._-]+){2,}/([A-Za-z0-9._-]+)")
@@ -87,10 +88,44 @@ def _strip_parentheses(text: str) -> str:
     return text
 
 
+def _strip_tables(text: str) -> str:
+    """Strip Markdown pipe tables and contiguous tab-separated (TSV) tables."""
+    lines = text.splitlines()
+    kept: list[str] = []
+    i = 0
+    n = len(lines)
+    while i < n:
+        line = lines[i]
+        # Markdown pipe table: header row + separator row + following pipe rows
+        if i + 1 < n and "|" in line and _TABLE_SEP_RE.match(lines[i + 1]):
+            i += 2
+            while i < n and lines[i].strip() and "|" in lines[i]:
+                i += 1
+            continue
+        # Standalone pipe-bordered table row
+        if _PIPE_ROW_RE.match(line):
+            i += 1
+            continue
+        # Tab-separated table: contiguous run of >= 2 rows with internal tabs
+        if "\t" in line.strip():
+            j = i
+            tab_counts: list[int] = []
+            while j < n and lines[j].strip() and "\t" in lines[j].strip():
+                tab_counts.append(lines[j].strip().count("\t"))
+                j += 1
+            if len(tab_counts) >= 2 and (all(c >= 2 for c in tab_counts) or len(set(tab_counts)) == 1):
+                i = j
+                continue
+        kept.append(line)
+        i += 1
+    return "\n".join(kept)
+
+
 def clean_markdown(
     text: str,
     skip_code_blocks: bool = True,
     skip_parentheses: bool = True,
+    skip_tables: bool = True,
     humanize_identifiers: bool = True,
     replacements: dict[str, str] | None = None,
 ) -> str:
@@ -102,6 +137,9 @@ def clean_markdown(
         text = _FENCED_CODE_RE.sub("\n\n", text)
     else:
         text = text.replace("```", "\n")
+
+    if skip_tables:
+        text = _strip_tables(text)
 
     # LaTeX math (preserves normal currency like $100)
     text = _LATEX_BLOCK_RE.sub(" ", text)
@@ -199,6 +237,7 @@ def clean_and_split(
     text: str,
     skip_code_blocks: bool = True,
     skip_parentheses: bool = True,
+    skip_tables: bool = True,
     max_block_chars: int = 320,
     humanize_identifiers: bool = True,
     replacements: dict[str, str] | None = None,
@@ -208,6 +247,7 @@ def clean_and_split(
         text,
         skip_code_blocks=skip_code_blocks,
         skip_parentheses=skip_parentheses,
+        skip_tables=skip_tables,
         humanize_identifiers=humanize_identifiers,
         replacements=replacements,
     )
