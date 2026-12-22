@@ -49,6 +49,7 @@ type State = {
     voices: Record<string, string>;
     speed: number;
     skip_code_blocks: boolean;
+    skip_parentheses?: boolean;
     pause_sec: number;
     port: number;
     idle_timeout_min: number;
@@ -601,6 +602,7 @@ function render(next: State | null | undefined) {
   const pauseEl = $('slider-pause') as HTMLInputElement;
   if (!isDraggingPause) { pauseEl.value = String(cfg.pause_sec ?? 0.18); $('val-pause').textContent = `${Number(pauseEl.value).toFixed(2)}s`; }
   ($('chk-skip-code') as HTMLInputElement).checked = Boolean(cfg.skip_code_blocks);
+  ($('chk-skip-parens') as HTMLInputElement).checked = cfg.skip_parentheses !== false;
   ($('chk-compose-box') as HTMLInputElement).checked = Boolean(cfg.show_compose_box);
   ($('chk-mini-art') as HTMLInputElement).checked = cfg.show_mini_art !== false;
 
@@ -730,6 +732,10 @@ function wireUI() {
   $('chk-skip-code').addEventListener('change', (e) => {
     const v = (e.target as HTMLInputElement).checked;
     void runTool('update_config', { skip_code_blocks: v }, v ? 'Skipping code' : 'Reading code');
+  });
+  $('chk-skip-parens').addEventListener('change', (e) => {
+    const v = (e.target as HTMLInputElement).checked;
+    void runTool('update_config', { skip_parentheses: v }, v ? 'Skipping parentheses' : 'Reading parentheses');
   });
   $('chk-compose-box').addEventListener('change', (e) => {
     const v = (e.target as HTMLInputElement).checked;

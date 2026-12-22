@@ -24,6 +24,8 @@ _LIST_PREFIX_RE = re.compile(r"^\s*(?:[-*+•▪◦▸‣]|\d+\.)\s+")
 _BOLD_ITALIC_RE = re.compile(r"(\*\*\*|\*\*|\*|___|__)")
 _UNDER_EMPHASIS_RE = re.compile(r"(?<!\w)_([^_\n]+)_(?!\w)")
 _MULTISPACE_RE = re.compile(r"[ \t]+")
+_PAREN_RE = re.compile(r"\([^()\n]*\)|（[^（）\n]*）")
+_SPACE_BEFORE_PUNCT_RE = re.compile(r"\s+([,.;:!?])")
 
 # Shorten multi-segment Unix & Windows file paths to their basename
 _UNIX_PATH_RE = re.compile(r"(?<!\w)(?:/[A-Za-z0-9._-]+){2,}/([A-Za-z0-9._-]+)")
@@ -75,9 +77,20 @@ _DECIMAL_RE = re.compile(r"(\d)\.(\d)")
 _SENTENCE_BREAK_RE = re.compile(r"(?<=[.!?。！？])\s+")
 
 
+def _strip_parentheses(text: str) -> str:
+    """Strip balanced (...) and fullwidth （...） on the same line, including nested ones."""
+    for _ in range(6):
+        updated = _PAREN_RE.sub(" ", text)
+        if updated == text:
+            break
+        text = updated
+    return text
+
+
 def clean_markdown(
     text: str,
     skip_code_blocks: bool = True,
+    skip_parentheses: bool = True,
     humanize_identifiers: bool = True,
     replacements: dict[str, str] | None = None,
 ) -> str:
@@ -102,6 +115,8 @@ def clean_markdown(
     text = _FILE_URI_RE.sub(r"\1", text)
     text = _URL_RE.sub(" ", text)
     text = _HTML_TAG_RE.sub(" ", text)
+    if skip_parentheses:
+        text = _strip_parentheses(text)
     text = _TABLE_SEP_RE.sub("", text)
     text = _HR_RE.sub("\n\n", text)
 
@@ -132,6 +147,7 @@ def clean_markdown(
         if humanize_identifiers:
             line = _SNAKE_RE.sub(" ", line)
         line = _MULTISPACE_RE.sub(" ", line).strip()
+        line = _SPACE_BEFORE_PUNCT_RE.sub(r"\1", line).strip()
         if line and not _HAS_SPEAKABLE_RE.search(line):
             continue
         lines.append(line)
@@ -182,6 +198,7 @@ def _split_long_sentence(sentence: str, max_chars: int) -> list[str]:
 def clean_and_split(
     text: str,
     skip_code_blocks: bool = True,
+    skip_parentheses: bool = True,
     max_block_chars: int = 320,
     humanize_identifiers: bool = True,
     replacements: dict[str, str] | None = None,
@@ -190,6 +207,7 @@ def clean_and_split(
     cleaned = clean_markdown(
         text,
         skip_code_blocks=skip_code_blocks,
+        skip_parentheses=skip_parentheses,
         humanize_identifiers=humanize_identifiers,
         replacements=replacements,
     )

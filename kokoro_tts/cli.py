@@ -40,7 +40,15 @@ def _read_input_text(args: argparse.Namespace) -> str:
     return ""
 
 
-def _run_repl(backend: TTSBackend, voice: str, speed: float, skip_code: bool, pause_sec: float, replacements: dict[str, str] | None = None) -> int:
+def _run_repl(
+    backend: TTSBackend,
+    voice: str,
+    speed: float,
+    skip_code: bool,
+    pause_sec: float,
+    replacements: dict[str, str] | None = None,
+    skip_parens: bool = True,
+) -> int:
     player = BlockPlayer()
     blocks: list[str] = []
     print(f"{backend.name} warm REPL. Commands: /voice <id>, /speed <n>, /load <file>, /blocks, /play <spec>, /stop, /list, /quit")
@@ -80,6 +88,7 @@ def _run_repl(backend: TTSBackend, voice: str, speed: float, skip_code: bool, pa
                 blocks = clean_and_split(
                     path.read_text(encoding="utf-8"),
                     skip_code_blocks=skip_code,
+                    skip_parentheses=skip_parens,
                     replacements=replacements,
                 )
                 _print_blocks(blocks)
@@ -89,7 +98,12 @@ def _run_repl(backend: TTSBackend, voice: str, speed: float, skip_code: bool, pa
                 idxs = parse_block_selection(spec, len(blocks))
                 player.start(blocks, idxs, lambda t: backend.synthesize(t, voice=voice, speed=speed), pause_sec=pause_sec)
                 continue
-            blocks = clean_and_split(line, skip_code_blocks=skip_code, replacements=replacements)
+            blocks = clean_and_split(
+                line,
+                skip_code_blocks=skip_code,
+                skip_parentheses=skip_parens,
+                replacements=replacements,
+            )
             if blocks:
                 player.start(
                     blocks,
@@ -118,6 +132,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pause", type=float, default=float(cfg.get("pause_sec", 0.18)))
     parser.add_argument("-f", "--file", help="Read text/markdown from a file.")
     parser.add_argument("--keep-code", action="store_true", help="Do not skip fenced code blocks.")
+    parser.add_argument("--keep-parens", action="store_true", help="Do not skip text inside parentheses.")
     parser.add_argument("--blocks", action="store_true", help="Print numbered blocks.")
     parser.add_argument("--only", help="Speak only selected 1-based blocks, e.g. '1,3-5'.")
     parser.add_argument("--from", dest="from_block", type=int, help="Speak starting from 1-based block N.")
@@ -156,14 +171,20 @@ def main(argv: list[str] | None = None) -> int:
             player.start([line], [0], lambda t, vv=v: kk.synthesize(t, voice=vv, speed=args.speed), pause_sec=args.pause)
             player.wait()
         return 0
+    skip_parens = False if args.keep_parens else bool(cfg.get("skip_parentheses", True))
     if args.repl:
-        return _run_repl(backend, voice, args.speed, not args.keep_code, args.pause, cfg.get("replacements") or None)
+        return _run_repl(backend, voice, args.speed, not args.keep_code, args.pause, cfg.get("replacements") or None, skip_parens=skip_parens)
 
     raw = _read_input_text(args)
     if not raw.strip():
         parser.print_help()
         return 1
-    blocks = clean_and_split(raw, skip_code_blocks=not args.keep_code, replacements=cfg.get("replacements") or None)
+    blocks = clean_and_split(
+        raw,
+        skip_code_blocks=not args.keep_code,
+        skip_parentheses=skip_parens,
+        replacements=cfg.get("replacements") or None,
+    )
     if not blocks:
         print("No speakable text after cleaning.", file=sys.stderr)
         return 1

@@ -78,3 +78,26 @@ def test_split_micro_chunks():
     assert " ".join(chunks) == long_block
     assert split_micro_chunks("Short line.") == ["Short line."]
 
+
+def test_skip_parentheses():
+    sample = (
+        "Check settings ([config.py](file:///home/user/config.py)).\n"
+        "Set sentence pause (pause between sentences, default 0.25s) to taste.\n"
+        "Check (outer (inner) note) here.\n"
+        "テスト（補足）です。\n"
+        "Keep (unclosed safely.\n"
+    )
+    out = clean_markdown(sample, skip_parentheses=True)
+    assert "config.py" not in out
+    assert "pause between sentences" not in out
+    assert "outer" not in out and "inner" not in out
+    assert "Check settings." in out
+    assert "Set sentence pause to taste." in out
+    assert "Check here." in out
+    assert "補足" not in out
+    assert "テスト です。" in out or "テストです。" in out
+    assert "Keep (unclosed safely." in out
+
+    kept = clean_markdown("Check settings (config.py).", skip_parentheses=False)
+    assert "(config.py)" in kept
+

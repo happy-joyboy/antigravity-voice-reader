@@ -183,6 +183,7 @@ class VoiceDaemon:
         blocks = clean_and_split(
             text,
             skip_code_blocks=bool(self.cfg.get("skip_code_blocks", True)),
+            skip_parentheses=bool(self.cfg.get("skip_parentheses", True)),
             replacements=self.cfg.get("replacements") or None,
         )
         if not blocks:

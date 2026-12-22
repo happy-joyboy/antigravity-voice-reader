@@ -191,6 +191,7 @@ def update_config(
     voice: str | None = None,
     speed: float | None = None,
     skip_code_blocks: bool | None = None,
+    skip_parentheses: bool | None = None,
     pause_sec: float | None = None,
     idle_timeout_min: int | None = None,
     idle_action: str | None = None,
