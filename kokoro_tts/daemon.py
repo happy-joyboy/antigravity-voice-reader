@@ -171,7 +171,11 @@ class VoiceDaemon:
 
     def ingest(self, text: str, title: str = "", autoplay: bool | None = None) -> dict[str, Any]:
         self._touch()
-        blocks = clean_and_split(text, skip_code_blocks=bool(self.cfg.get("skip_code_blocks", True)))
+        blocks = clean_and_split(
+            text,
+            skip_code_blocks=bool(self.cfg.get("skip_code_blocks", True)),
+            replacements=self.cfg.get("replacements") or None,
+        )
         if not blocks:
             return self.get_state()
         should_play = bool(self.cfg.get("auto_read", False)) if autoplay is None else bool(autoplay)

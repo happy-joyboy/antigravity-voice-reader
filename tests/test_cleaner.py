@@ -11,11 +11,41 @@ def test_clean_markdown_strips_code_and_links():
     )
     out = clean_markdown(md, skip_code_blocks=True)
     assert "skip this" not in out
-    assert "snake_case_var" in out
+    assert "snake case var" in out
     assert "docs" in out
     assert "https://" not in out
     assert "**" not in out
     assert "Heading" in out
+
+    raw_id = clean_markdown("keep `snake_case_var`", humanize_identifiers=False)
+    assert "snake_case_var" in raw_id
+
+
+def test_strips_emojis_glyphs_latex_and_paths():
+    sample = (
+        "🚀 Done! ✅\n"
+        "├───│█★▶▾\n"
+        "Price is $100 and math is $$x^2 + y^2$$ or \\(a + b\\).\n"
+        "Check A → B and x >= 5.\n"
+        "See file:///home/user/project/daemon.py#L12 and /opt/app/src/main.py and C:\\Users\\me\\run.py.\n"
+        "こんにちは世界！\n"
+    )
+    blocks = clean_and_split(sample, replacements={"TTS": "text to speech"})
+    joined = "\n".join(blocks)
+    for junk in ("🚀", "✅", "├", "─", "│", "█", "★", "▶", "▾", "x^2", "a + b", "file://", "/opt/app/src/", "C:\\Users"):
+        assert junk not in joined, f"Expected {junk!r} to be stripped: {joined}"
+    assert "$100" in joined
+    assert "A to B" in joined
+    assert "at least 5" in joined
+    assert "daemon.py" in joined and "main.py" in joined and "run.py" in joined
+    assert "こんにちは世界！" in joined
+    # Emoji/box-only line should not create an empty block
+    assert all(b.strip() for b in blocks)
+
+
+def test_custom_replacements():
+    out = clean_markdown("Using TTS with API.", replacements={"TTS": "text to speech", "API": "A P I"})
+    assert out == "Using text to speech with A P I."
 
 
 def test_clean_and_split_no_truncation_and_abbrev():

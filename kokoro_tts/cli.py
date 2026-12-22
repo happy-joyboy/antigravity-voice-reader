@@ -40,7 +40,7 @@ def _read_input_text(args: argparse.Namespace) -> str:
     return ""
 
 
-def _run_repl(backend: TTSBackend, voice: str, speed: float, skip_code: bool, pause_sec: float) -> int:
+def _run_repl(backend: TTSBackend, voice: str, speed: float, skip_code: bool, pause_sec: float, replacements: dict[str, str] | None = None) -> int:
     player = BlockPlayer()
     blocks: list[str] = []
     print(f"{backend.name} warm REPL. Commands: /voice <id>, /speed <n>, /load <file>, /blocks, /play <spec>, /stop, /list, /quit")
@@ -77,7 +77,11 @@ def _run_repl(backend: TTSBackend, voice: str, speed: float, skip_code: bool, pa
                 if not path.exists():
                     print(f"[error] file not found: {path}")
                     continue
-                blocks = clean_and_split(path.read_text(encoding="utf-8"), skip_code_blocks=skip_code)
+                blocks = clean_and_split(
+                    path.read_text(encoding="utf-8"),
+                    skip_code_blocks=skip_code,
+                    replacements=replacements,
+                )
                 _print_blocks(blocks)
                 continue
             if line.startswith("/play"):
@@ -85,7 +89,7 @@ def _run_repl(backend: TTSBackend, voice: str, speed: float, skip_code: bool, pa
                 idxs = parse_block_selection(spec, len(blocks))
                 player.start(blocks, idxs, lambda t: backend.synthesize(t, voice=voice, speed=speed), pause_sec=pause_sec)
                 continue
-            blocks = clean_and_split(line, skip_code_blocks=skip_code)
+            blocks = clean_and_split(line, skip_code_blocks=skip_code, replacements=replacements)
             if blocks:
                 player.start(
                     blocks,
@@ -148,13 +152,13 @@ def main(argv: list[str] | None = None) -> int:
             player.wait()
         return 0
     if args.repl:
-        return _run_repl(backend, voice, args.speed, not args.keep_code, args.pause)
+        return _run_repl(backend, voice, args.speed, not args.keep_code, args.pause, cfg.get("replacements") or None)
 
     raw = _read_input_text(args)
     if not raw.strip():
         parser.print_help()
         return 1
-    blocks = clean_and_split(raw, skip_code_blocks=not args.keep_code)
+    blocks = clean_and_split(raw, skip_code_blocks=not args.keep_code, replacements=cfg.get("replacements") or None)
     if not blocks:
         print("No speakable text after cleaning.", file=sys.stderr)
         return 1

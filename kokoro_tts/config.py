@@ -23,6 +23,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "idle_action": "unload",
     "show_mini_art": True,
     "show_compose_box": False,
+    "replacements": {},
 }
 
 
@@ -50,6 +51,8 @@ def migrate_config(raw: dict[str, Any]) -> dict[str, Any]:
     elif raw.get("engine"):
         cfg["backend"] = str(raw["engine"])
 
+    if isinstance(raw.get("replacements"), dict):
+        cfg["replacements"] = {str(k): str(v) for k, v in raw["replacements"].items()}
     cfg["voices"] = voices
     return cfg
 
@@ -102,6 +105,8 @@ def apply_config_patch(cfg: dict[str, Any], patch: dict[str, Any], valid_backend
         out["show_mini_art"] = bool(patch["show_mini_art"])
     if "show_compose_box" in patch and patch["show_compose_box"] is not None:
         out["show_compose_box"] = bool(patch["show_compose_box"])
+    if "replacements" in patch and isinstance(patch["replacements"], dict):
+        out["replacements"] = {str(k): str(v) for k, v in patch["replacements"].items()}
 
     out["voices"] = voices
     return out
