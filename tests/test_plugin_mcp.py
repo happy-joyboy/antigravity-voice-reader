@@ -15,9 +15,9 @@ def test_plugin_mcp_server_offline_state(tmp_path: Path, monkeypatch):
     st = mod._offline_state()
     assert st["ok"] is True
     assert st["daemonOnline"] is False
-    assert st["kokoroLoaded"] is False
-    assert st["config"]["kokoro_voice"] == "af_bella"
-    assert st["config"]["idle_timeout_min"] == 15
+    assert st["config"]["backend"] == "kokoro"
+    assert st["config"]["voices"]["kokoro"] == "af_bella"
+    assert isinstance(st["backends"], list) and len(st["backends"]) >= 2
 
 
 def test_ui_bundle_has_no_hardcoded_theme_or_external_assets():
@@ -28,3 +28,4 @@ def test_ui_bundle_has_no_hardcoded_theme_or_external_assets():
     assert "#14161b" not in html
     assert "#4f7cff" not in html
     assert "<script src=" not in html
+    assert "backend-switch" in html

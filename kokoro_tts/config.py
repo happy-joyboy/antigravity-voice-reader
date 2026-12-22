@@ -1,0 +1,101 @@
+"""Single source of truth for Voice Reader configuration (with legacy key migration)."""
+
+from __future__ import annotations
+
+import json
+from copy import deepcopy
+from pathlib import Path
+from typing import Any
+
+DEFAULT_CONFIG: dict[str, Any] = {
+    "auto_read": False,
+    "backend": "kokoro",
+    "voices": {
+        "kokoro": "af_bella",
+        "voicevox": "3",
+    },
+    "speed": 1.0,
+    "skip_code_blocks": True,
+    "pause_sec": 0.18,
+    "port": 8765,
+    "voicevox_url": "http://127.0.0.1:50021",
+    "idle_timeout_min": 15,
+    "idle_action": "unload",
+}
+
+
+def migrate_config(raw: dict[str, Any]) -> dict[str, Any]:
+    """Normalize legacy keys (engine, kokoro_voice, voicevox_speaker) into the new schema."""
+    cfg = deepcopy(DEFAULT_CONFIG)
+    voices = dict(cfg["voices"])
+
+    if isinstance(raw.get("voices"), dict):
+        for k, v in raw["voices"].items():
+            if v is not None:
+                voices[str(k)] = str(v)
+
+    if raw.get("kokoro_voice"):
+        voices["kokoro"] = str(raw["kokoro_voice"])
+    if raw.get("voicevox_speaker") is not None:
+        voices["voicevox"] = str(raw["voicevox_speaker"])
+
+    for key in ("auto_read", "speed", "skip_code_blocks", "pause_sec", "port", "voicevox_url", "idle_timeout_min", "idle_action"):
+        if key in raw and raw[key] is not None:
+            cfg[key] = raw[key]
+
+    if raw.get("backend"):
+        cfg["backend"] = str(raw["backend"])
+    elif raw.get("engine"):
+        cfg["backend"] = str(raw["engine"])
+
+    cfg["voices"] = voices
+    return cfg
+
+
+def load_config(path: Path) -> dict[str, Any]:
+    if path.exists():
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                return migrate_config(raw)
+        except Exception:
+            pass
+    return deepcopy(DEFAULT_CONFIG)
+
+
+def save_config(path: Path, cfg: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+
+
+def apply_config_patch(cfg: dict[str, Any], patch: dict[str, Any], valid_backends: set[str] | None = None) -> dict[str, Any]:
+    """Apply validated partial updates to a config dict without mutating the original."""
+    out = deepcopy(cfg)
+    voices = dict(out.get("voices") or {})
+
+    if "auto_read" in patch and patch["auto_read"] is not None:
+        out["auto_read"] = bool(patch["auto_read"])
+    if "backend" in patch and patch["backend"]:
+        cand = str(patch["backend"])
+        if valid_backends is None or cand in valid_backends:
+            out["backend"] = cand
+    if "voice" in patch and patch["voice"]:
+        target = str(patch.get("backend") or out.get("backend", "kokoro"))
+        voices[target] = str(patch["voice"])
+    if "voices" in patch and isinstance(patch["voices"], dict):
+        for k, v in patch["voices"].items():
+            if v is not None:
+                voices[str(k)] = str(v)
+    if "speed" in patch and patch["speed"] is not None:
+        out["speed"] = max(0.5, min(2.0, float(patch["speed"])))
+    if "skip_code_blocks" in patch and patch["skip_code_blocks"] is not None:
+        out["skip_code_blocks"] = bool(patch["skip_code_blocks"])
+    if "pause_sec" in patch and patch["pause_sec"] is not None:
+        out["pause_sec"] = max(0.0, min(1.5, float(patch["pause_sec"])))
+    if "idle_timeout_min" in patch and patch["idle_timeout_min"] is not None:
+        out["idle_timeout_min"] = max(0, min(240, int(patch["idle_timeout_min"])))
+    if "idle_action" in patch and patch["idle_action"] in ("unload", "shutdown"):
+        out["idle_action"] = str(patch["idle_action"])
+
+    out["voices"] = voices
+    return out
