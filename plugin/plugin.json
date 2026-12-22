@@ -1,0 +1,11 @@
+{
+  "name": "voice-reader",
+  "displayName": "Voice Reader",
+  "description": "Local Kokoro-82M + optional VOICEVOX read-aloud for Antigravity with theme-synced side pane, pause/resume, history, lazy loading, and idle auto-sleep.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open Voice Reader panel",
+    "Switch Voice Reader to Kokoro Bella",
+    "Shut down Voice Reader server"
+  ]
+}

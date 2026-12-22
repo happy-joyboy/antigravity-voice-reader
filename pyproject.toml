@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "voice-reader"
+version = "2.1.0"
+description = "Cross-platform local Kokoro-82M + optional VOICEVOX read-aloud engine and Antigravity MCP App."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = [
+    "kokoro-onnx>=0.4",
+    "numpy>=1.26",
+    "soundfile>=0.12",
+    "mcp>=2.0",
+    "sounddevice>=0.4.6; sys_platform != 'linux'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+say = "kokoro_tts.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["kokoro_tts*"]

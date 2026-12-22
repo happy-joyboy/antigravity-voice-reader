@@ -1,0 +1,28 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+
+# Large model weights & external engines (auto-downloaded / user-supplied)
+models/
+voicevox_engine/
+*.onnx
+*.bin
+*.pth
+*.index
+*.wav
+
+# Node build artifacts (plugin/ui/app.html is committed pre-built)
+ui-src/node_modules/
+ui-src/bundle.js
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+*.pid
+*.lock
