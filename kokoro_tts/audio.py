@@ -25,6 +25,8 @@ def linux_stream_command(sample_rate: int = SAMPLE_RATE) -> list[str] | None:
             "pw-cat",
             "--playback",
             "--raw",
+            "--latency",
+            "30ms",
             "--rate",
             str(sample_rate),
             "--channels",

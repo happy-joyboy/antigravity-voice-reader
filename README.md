@@ -3,11 +3,11 @@
 Cross-platform (**Linux, macOS, Windows**) local read-aloud engine powered by **Kokoro-82M** (54 voices + voice blending) with optional **VOICEVOX** support, wired into **Antigravity** via a theme-synced MCP App side pane and sidebar.
 
 ## Features
-- **Gapless local streaming:** PipeWire (`pw-cat`) / PulseAudio / ALSA on Linux, PortAudio (`sounddevice`) on Windows & macOS — with 10 ms declick fades and 1-chunk lookahead.
+- **Fast sub-sentence streaming:** Splits long blocks into short micro-clauses under the hood (`--latency 30ms` on PipeWire / PortAudio `sounddevice` on Windows & macOS) so audio starts in ~0.5–0.7 s while keeping UI blocks clean.
 - **Lazy model loading & idle auto-sleep:** Starts at `0 MB` RAM; unload models or shut down the background server automatically after 5–60 min idle (or manually from **Settings → Models & Power**).
-- **Theme-synced Antigravity UI:** Uses SEP-1865 host CSS variables so it matches any light or dark theme. Includes **Auto On/Off**, real **Pause / Resume**, last-10 **History**, multiline `<textarea>`, keyed **Reading Blocks** with **Select All / Clear**, and live SSE push updates.
-- **Voice blending:** Mix any of Kokoro's 54 voices (e.g. `af_heart:0.6+jf_alpha:0.4` or presets like `@warm`, `@narrator`, `@bright`, `@anime_en`).
-- **Auto-download models:** `kokoro-v1.0.onnx` (~311 MB) and `voices-v1.0.bin` (~27 MB) download automatically on install or first run (never stored in git).
+- **Theme-synced Antigravity UI:** Uses SEP-1865 host CSS variables to match any light or dark theme. Includes **Auto On/Off**, searchable rounded pickers, scalable engine chips, collapsible **+ Paste** box, live **Mini ASCII/graffiti visualizer**, real **Pause / Resume**, last-10 **History**, and keyed **Reading Blocks**.
+- **Smart markdown cleaner:** Strips emojis, decorative glyphs, box drawing, LaTeX math (preserving currency like `$100`), fenced code blocks, and long file paths (`file:///.../daemon.py` → `daemon.py`); normalizes arrows/comparisons; supports custom `replacements`.
+- **Pluggable backends & auto-download models:** Kokoro weights (~338 MB) download automatically on install or first run (never committed to Git).
 
 ## Install
 
@@ -25,9 +25,7 @@ cd voice-reader
 .\install.ps1
 ```
 
-Then open **Voice Reader** from Antigravity's **Side Pane `+` menu** or left sidebar.
-
-> **Optional VOICEVOX:** Place a standalone `voicevox_engine` folder next to this repo (or set the `VOICEVOX_BIN` environment variable) and start it from **Settings → Models & Power**.
+Open **Voice Reader** from Antigravity's **Side Pane `+` menu** or left sidebar.
 
 ## CLI Quick Commands
 ```bash
@@ -41,11 +39,62 @@ Then open **Voice Reader** from Antigravity's **Side Pane `+` menu** or left sid
 ./say "Save me." --out sample.wav                   # Export WAV
 ```
 
+## Configuration (`config.json`)
+| Key | Default | Description |
+| --- | --- | --- |
+| `auto_read` | `false` | Auto-play new replies (when `false`, replies still load into blocks). |
+| `backend` | `"kokoro"` | Active TTS backend ID (`"kokoro"`, `"voicevox"`, or custom). |
+| `voices` | `{"kokoro": "af_bella", "voicevox": "3"}` | Last selected voice ID per backend. |
+| `speed` | `1.0` | Playback speed (`0.5`–`2.0`). |
+| `pause_sec` | `0.18` | Silence gap between logical blocks. |
+| `skip_code_blocks` | `true` | Skip fenced markdown code blocks. |
+| `show_mini_art` | `true` | Show the live ASCII/graffiti visualizer in Mini mode. |
+| `show_compose_box` | `false` | Keep the custom text box always visible (otherwise use `+ Paste`). |
+| `idle_timeout_min` | `15` | Minutes of idle time before auto-sleep (`0` = never). |
+| `idle_action` | `"unload"` | `"unload"` (free model RAM) or `"shutdown"` (exit server). |
+| `replacements` | `{}` | Literal speech overrides, e.g. `{"TTS": "text to speech"}`. |
+| `port` | `8765` | Local HTTP/SSE daemon port (`127.0.0.1`). |
+
+## Add a Custom TTS Backend
+Create one file implementing `TTSBackend` (e.g. `kokoro_tts/backends/my_engine.py`):
+
+```python
+import numpy as np
+from .base import TTSBackend, declick
+
+class MyBackend(TTSBackend):
+    id = "my_engine"
+    name = "My Engine"
+
+    def is_available(self) -> bool: return True
+    def is_loaded(self) -> bool: return self._ready
+    def load(self) -> tuple[bool, str | None]:
+        self._ready = True
+        return True, None
+    def unload(self) -> None:
+        self._ready = False
+    def list_voices(self) -> list[dict[str, str]]:
+        return [{"id": "default", "label": "Default Voice", "group": "My Engine"}]
+    def synthesize(self, text: str, voice: str, speed: float = 1.0) -> np.ndarray:
+        pcm = ...  # 24 kHz mono float32 numpy array
+        return declick(pcm)
+```
+
+Then register `"my_engine": MyBackend()` in `kokoro_tts/backends/__init__.py` — the daemon, CLI, MCP server, and UI engine chips all pick it up automatically.
+
+## Troubleshooting & Uninstall
+- **Logs:** stored in your OS temp directory under `voice-reader/` (`daemon.log`, `hook.log`, `voicevox-engine.log`).
+- **Optional VOICEVOX:** place a standalone `voicevox_engine` folder next to this repo or set the `VOICEVOX_BIN` environment variable, then start it from **Settings → Models & Power**.
+- **No audio on Windows/macOS:** ensure `sounddevice` is installed in `.venv` (`pip install sounddevice`).
+- **Clean Uninstall:**
+  - Click **Settings → Shut Down All** (or disable **Voice Reader** in Antigravity Plugins).
+  - Remove `~/.gemini/config/plugins/voice-reader` (`%USERPROFILE%\.gemini\config\plugins\voice-reader` on Windows) and delete the cloned repo folder.
+
 ## Development & Tests
 ```bash
-.venv/bin/pytest -v
+PYTHONPATH=. .venv/bin/pytest -v
+cd ui-src && npm run build   # rebuilds plugin/ui/app.html
 ```
-To rebuild `plugin/ui/app.html` after editing `ui-src/app.ts`, install deps in `ui-src/` and run `esbuild`.
 
 ## Licenses & Attribution
 - **Voice Reader:** MIT License.

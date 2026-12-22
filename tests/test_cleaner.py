@@ -62,3 +62,19 @@ def test_parse_block_selection():
     assert parse_block_selection("3-", 5) == [2, 3, 4]
     assert parse_block_selection("99", 5) == []
     assert parse_block_selection("1", 0) == []
+
+
+def test_split_micro_chunks():
+    from kokoro_tts.cleaner import split_micro_chunks
+
+    long_block = (
+        "Here is the quick summary of your changes. "
+        "All tests passed cleanly, the plugin synced, and the new voice picker is ready to try. "
+        "You can search across all fifty four voices and collapse the text box for more room."
+    )
+    chunks = split_micro_chunks(long_block, first_max=80, next_max=160)
+    assert len(chunks) >= 2
+    assert len(chunks[0]) <= 80
+    assert " ".join(chunks) == long_block
+    assert split_micro_chunks("Short line.") == ["Short line."]
+

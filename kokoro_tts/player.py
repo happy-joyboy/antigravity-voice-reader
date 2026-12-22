@@ -11,6 +11,7 @@ import numpy as np
 import soundfile as sf
 
 from .audio import SAMPLE_RATE, AudioStream, open_audio_stream
+from .cleaner import split_micro_chunks
 
 SynthFn = Callable[[str], np.ndarray]
 NotifyFn = Callable[[], None]
@@ -141,24 +142,29 @@ class BlockPlayer:
         pause_sec: float,
         on_block: Callable[[int, int, str], None] | None,
     ) -> None:
-        audio_q: queue.Queue[tuple[int, np.ndarray | None, Exception | None] | None] = queue.Queue(maxsize=1)
+        # (block_idx, is_block_start, pcm, error)
+        audio_q: queue.Queue[tuple[int, bool, np.ndarray | None, Exception | None] | None] = queue.Queue(maxsize=2)
 
         def producer() -> None:
             try:
                 for b_idx in indices:
                     if stop_ev.is_set():
                         break
-                    try:
-                        pcm = synth_fn(blocks[b_idx])
-                    except Exception as exc:
-                        audio_q.put((b_idx, None, exc))
-                        return
-                    while not stop_ev.is_set():
-                        try:
-                            audio_q.put((b_idx, pcm, None), timeout=0.05)
+                    micro = split_micro_chunks(blocks[b_idx])
+                    for m_idx, chunk in enumerate(micro):
+                        if stop_ev.is_set():
                             break
-                        except queue.Full:
-                            continue
+                        try:
+                            pcm = synth_fn(chunk)
+                        except Exception as exc:
+                            audio_q.put((b_idx, m_idx == 0, None, exc))
+                            return
+                        while not stop_ev.is_set():
+                            try:
+                                audio_q.put((b_idx, m_idx == 0, pcm, None), timeout=0.05)
+                                break
+                            except queue.Full:
+                                continue
             finally:
                 while not stop_ev.is_set():
                     try:
@@ -187,7 +193,8 @@ class BlockPlayer:
                 return
             self._stream = stream
 
-        silence = np.zeros(int(SAMPLE_RATE * max(0.0, pause_sec)), dtype=np.float32)
+        block_silence = np.zeros(int(SAMPLE_RATE * max(0.0, pause_sec)), dtype=np.float32)
+        micro_silence = np.zeros(int(SAMPLE_RATE * 0.05), dtype=np.float32)
         first = True
         err_msg: str | None = None
 
@@ -201,23 +208,26 @@ class BlockPlayer:
                     continue
                 if item is None:
                     break
-                b_idx, pcm, err = item
+                b_idx, is_block_start, pcm, err = item
                 if err is not None:
                     err_msg = f"Synthesis error: {err}"
                     break
                 if pcm is None or stop_ev.is_set():
                     break
-                with self._lock:
-                    if gen != self._generation or stop_ev.is_set():
-                        break
-                    self.current_index = b_idx
-                    if b_idx in self.remaining_indices:
-                        self.remaining_indices = self.remaining_indices[self.remaining_indices.index(b_idx) :]
-                self._notify()
-                if on_block is not None:
-                    on_block(indices.index(b_idx) + 1, len(indices), blocks[b_idx])
-                if not first and silence.size > 0:
-                    stream.write_pcm(silence)
+                if is_block_start:
+                    with self._lock:
+                        if gen != self._generation or stop_ev.is_set():
+                            break
+                        self.current_index = b_idx
+                        if b_idx in self.remaining_indices:
+                            self.remaining_indices = self.remaining_indices[self.remaining_indices.index(b_idx) :]
+                    self._notify()
+                    if on_block is not None:
+                        on_block(indices.index(b_idx) + 1, len(indices), blocks[b_idx])
+                if not first:
+                    sil = block_silence if is_block_start else micro_silence
+                    if sil.size > 0:
+                        stream.write_pcm(sil)
                 first = False
                 slice_len = SAMPLE_RATE // 10
                 for off in range(0, pcm.shape[0], slice_len):

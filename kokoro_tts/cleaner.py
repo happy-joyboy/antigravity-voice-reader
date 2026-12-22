@@ -221,6 +221,33 @@ def clean_and_split(
     return blocks
 
 
+def split_micro_chunks(block: str, first_max: int = 80, next_max: int = 160) -> list[str]:
+    """Sub-split a logical UI block into fast-start clauses for low time-to-first-audio."""
+    text = block.strip()
+    if not text:
+        return []
+    if len(text) <= first_max:
+        return [text]
+
+    chunks: list[str] = []
+    buf = ""
+    for sent in _split_sentences(text):
+        limit = first_max if not chunks else next_max
+        pieces = _split_long_sentence(sent, limit)
+        for piece in pieces:
+            limit = first_max if not chunks else next_max
+            if not buf:
+                buf = piece
+            elif len(buf) + 1 + len(piece) <= limit:
+                buf = f"{buf} {piece}"
+            else:
+                chunks.append(buf)
+                buf = piece
+    if buf:
+        chunks.append(buf)
+    return chunks
+
+
 def parse_block_selection(spec: str, total: int) -> list[int]:
     """Parse 1-based block spec like '1,3-5' or '2-' into sorted 0-based indices."""
     if total <= 0:
