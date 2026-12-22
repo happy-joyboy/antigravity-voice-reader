@@ -6,11 +6,44 @@ import sys
 import urllib.request
 from pathlib import Path
 
+from typing import Any
+
 MODEL_RELEASE_BASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0"
+KOKORO_VARIANTS: dict[str, dict[str, Any]] = {
+    "fp32": {
+        "filename": "kokoro-v1.0.onnx",
+        "url": f"{MODEL_RELEASE_BASE}/kokoro-v1.0.onnx",
+        "label": "FP32 · 311 MB",
+        "size_mb": 311,
+    },
+    "int8": {
+        "filename": "kokoro-v1.0.int8.onnx",
+        "url": f"{MODEL_RELEASE_BASE}/kokoro-v1.0.int8.onnx",
+        "label": "INT8 · 88 MB",
+        "size_mb": 88,
+    },
+}
+VOICES_FILE = ("voices-v1.0.bin", f"{MODEL_RELEASE_BASE}/voices-v1.0.bin")
 MODEL_FILES = (
-    ("kokoro-v1.0.onnx", f"{MODEL_RELEASE_BASE}/kokoro-v1.0.onnx"),
-    ("voices-v1.0.bin", f"{MODEL_RELEASE_BASE}/voices-v1.0.bin"),
+    (KOKORO_VARIANTS["fp32"]["filename"], KOKORO_VARIANTS["fp32"]["url"]),
+    VOICES_FILE,
 )
+
+
+def normalize_variant(variant: str | None) -> str:
+    return "int8" if (variant or "").strip().lower() == "int8" else "fp32"
+
+
+def kokoro_model_path(models_dir: Path, variant: str = "fp32") -> Path:
+    return models_dir / str(KOKORO_VARIANTS[normalize_variant(variant)]["filename"])
+
+
+def installed_kokoro_variants(models_dir: Path) -> list[str]:
+    return [
+        vid
+        for vid in KOKORO_VARIANTS
+        if (p := kokoro_model_path(models_dir, vid)).exists() and p.stat().st_size > 0
+    ]
 
 
 def _download_file(url: str, dest: Path, progress: bool = True) -> None:
@@ -40,11 +73,16 @@ def _download_file(url: str, dest: Path, progress: bool = True) -> None:
     part.replace(dest)
 
 
-def ensure_kokoro_models(models_dir: Path, progress: bool = True) -> tuple[Path, Path]:
-    """Ensure kokoro-v1.0.onnx and voices-v1.0.bin exist in models_dir."""
+def ensure_kokoro_models(models_dir: Path, variant: str = "fp32", progress: bool = True) -> tuple[Path, Path]:
+    """Ensure the requested Kokoro ONNX variant and voices-v1.0.bin exist in models_dir."""
     models_dir.mkdir(parents=True, exist_ok=True)
+    info = KOKORO_VARIANTS[normalize_variant(variant)]
+    files = (
+        (str(info["filename"]), str(info["url"])),
+        VOICES_FILE,
+    )
     paths: list[Path] = []
-    for filename, url in MODEL_FILES:
+    for filename, url in files:
         dest = models_dir / filename
         if not dest.exists() or dest.stat().st_size == 0:
             _download_file(url, dest, progress=progress)

@@ -35,12 +35,24 @@ def setup_venv() -> None:
         subprocess.check_call([str(venv_python()), "-m", "pip", "install", "-e", str(REPO_DIR)], cwd=str(REPO_DIR))
 
 
-def download_models() -> None:
+def download_models(model_choice: str = "fp32") -> None:
     py = venv_python() if venv_python().exists() else Path(sys.executable)
-    subprocess.check_call(
-        [str(py), "-c", f"import sys; sys.path.insert(0, {str(REPO_DIR)!r}); from pathlib import Path; from kokoro_tts.models import ensure_kokoro_models; ensure_kokoro_models(Path({str(REPO_DIR / 'models')!r}))"],
-        cwd=str(REPO_DIR),
-    )
+    variants = ["fp32", "int8"] if model_choice == "both" else [model_choice]
+    for variant in variants:
+        subprocess.check_call(
+            [
+                str(py),
+                "-c",
+                f"import sys; sys.path.insert(0, {str(REPO_DIR)!r}); from pathlib import Path; from kokoro_tts.models import ensure_kokoro_models; ensure_kokoro_models(Path({str(REPO_DIR / 'models')!r}), variant={variant!r})",
+            ],
+            cwd=str(REPO_DIR),
+        )
+    if model_choice == "int8":
+        sys.path.insert(0, str(REPO_DIR))
+        from kokoro_tts.config import apply_config_patch, load_config, save_config
+
+        cfg_path = REPO_DIR / "config.json"
+        save_config(cfg_path, apply_config_patch(load_config(cfg_path), {"kokoro_variant": "int8"}))
 
 
 def install_plugin() -> None:
@@ -88,12 +100,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Install Voice Reader locally for Antigravity.")
     parser.add_argument("--skip-install", action="store_true", help="Skip creating venv and pip install.")
     parser.add_argument("--skip-models", action="store_true", help="Skip downloading Kokoro-82M models.")
+    parser.add_argument(
+        "--kokoro-model",
+        choices=("fp32", "int8", "both"),
+        default="fp32",
+        help="Kokoro ONNX model precision to download (fp32=311MB, int8=88MB, both).",
+    )
     args = parser.parse_args()
 
     if not args.skip_install:
         setup_venv()
     if not args.skip_models:
-        download_models()
+        download_models(args.kokoro_model)
     install_plugin()
     print("Done! Open Voice Reader from Antigravity's Side Pane '+' menu or left sidebar.")
     return 0

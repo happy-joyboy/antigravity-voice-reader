@@ -126,12 +126,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--demo", action="store_true", help="Play a short Kokoro 3-voice showcase.")
     parser.add_argument("--repl", action="store_true", help="Start warm interactive REPL mode.")
     parser.add_argument("--download-models", action="store_true", help="Download Kokoro-82M model files.")
+    parser.add_argument("--kokoro-model", choices=("fp32", "int8"), default=None, help="Select Kokoro ONNX variant (fp32 or int8).")
     args = parser.parse_args(argv)
 
     if args.download_models:
-        p1, p2 = ensure_kokoro_models(app_dir / "models")
-        print(f"Models ready:\n  {p1}\n  {p2}")
+        variant = args.kokoro_model or str(cfg.get("kokoro_variant", "fp32"))
+        p1, p2 = ensure_kokoro_models(app_dir / "models", variant=variant)
+        print(f"Models ready ({variant}):\n  {p1}\n  {p2}")
         return 0
+
+    if args.kokoro_model and "kokoro" in backends and hasattr(backends["kokoro"], "set_variant"):
+        backends["kokoro"].set_variant(args.kokoro_model)
 
     backend = backends[args.backend]
     voice = args.voice or str(cfg.get("voices", {}).get(backend.id, "af_bella"))

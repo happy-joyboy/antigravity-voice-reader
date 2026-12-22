@@ -7,13 +7,25 @@ import {
 type VoiceOption = { id: string; label: string; group: string };
 type PickerItem = { value: string; label: string; group?: string };
 
+type ModelVariantInfo = {
+  id: string;
+  label: string;
+  sizeMb: number;
+  installed: boolean;
+};
+
 type BackendInfo = {
   id: string;
   name: string;
   available: boolean;
+  canDownload?: boolean;
   loaded: boolean;
   loadLabel: string;
   unloadLabel: string;
+  variant?: string;
+  loadedVariant?: string | null;
+  installedVariants?: string[];
+  variants?: ModelVariantInfo[];
   voices: VoiceOption[];
   voiceCount: number;
 };
@@ -33,6 +45,7 @@ type State = {
   config: {
     auto_read: boolean;
     backend: string;
+    kokoro_variant?: 'fp32' | 'int8';
     voices: Record<string, string>;
     speed: number;
     skip_code_blocks: boolean;
@@ -211,6 +224,7 @@ let state: State | null = null;
 let selected = new Set<number>();
 let lastBlocksKey = '';
 let lastBackendsKey = '';
+let lastVariantsKey = '';
 let isDraggingSpeed = false;
 let isDraggingPause = false;
 let isCompact = false;
@@ -388,16 +402,76 @@ function renderBackends(backends: BackendInfo[], activeId: string) {
     const status = row.querySelector<HTMLElement>('[data-role="status"]')!;
     const btn = row.querySelector<HTMLButtonElement>('[data-role="action"]')!;
     if (b.loaded) {
-      status.textContent = b.voiceCount ? `Active (${b.voiceCount} voices)` : 'Loaded';
+      const vTag = b.loadedVariant ? ` · ${b.loadedVariant.toUpperCase()}` : '';
+      status.textContent = b.voiceCount ? `Active${vTag} (${b.voiceCount} voices)` : `Loaded${vTag}`;
       status.className = 'hint ok';
       btn.textContent = b.unloadLabel;
       btn.hidden = false;
-    } else {
-      status.textContent = b.available ? 'Stopped / unloaded' : 'Not installed';
+    } else if (b.available) {
+      const vTag = b.variant ? ` (${b.variant.toUpperCase()})` : '';
+      status.textContent = `Stopped / unloaded${vTag}`;
       status.className = 'hint';
       btn.textContent = b.loadLabel;
-      btn.hidden = !b.available;
+      btn.hidden = false;
+    } else if (b.canDownload) {
+      const vTag = b.variant ? ` (${b.variant.toUpperCase()})` : '';
+      status.textContent = `Not downloaded${vTag}`;
+      status.className = 'hint';
+      btn.textContent = 'Download & Load';
+      btn.hidden = false;
+    } else {
+      status.textContent = 'Not installed';
+      status.className = 'hint';
+      btn.textContent = b.loadLabel;
+      btn.hidden = true;
     }
+  }
+}
+
+function renderKokoroVariants(bk: BackendInfo | undefined, activeVariant: string) {
+  const field = $('kokoro-model-field');
+  const wrap = $('kokoro-variant-switch');
+  const hint = $('kokoro-variant-hint');
+  const variants = bk?.id === 'kokoro' ? (bk.variants || []) : [];
+  if (!variants.length) {
+    field.hidden = true;
+    return;
+  }
+  field.hidden = false;
+  const key = variants.map((v) => `${v.id}:${v.label}:${v.installed}`).join('|');
+  if (key !== lastVariantsKey) {
+    lastVariantsKey = key;
+    wrap.innerHTML = '';
+    for (const v of variants) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'engine-chip';
+      chip.dataset.variant = v.id;
+      const dot = document.createElement('span');
+      dot.className = v.installed ? 'chip-dot on' : 'chip-dot';
+      const lbl = document.createElement('span');
+      lbl.textContent = v.label;
+      chip.append(dot, lbl);
+      chip.addEventListener('click', () => {
+        void runTool('update_config', { kokoro_variant: v.id }, `Kokoro model: ${v.id.toUpperCase()}`);
+      });
+      wrap.appendChild(chip);
+    }
+  }
+  const chosen = variants.find((v) => v.id === activeVariant) || variants[0];
+  for (const v of variants) {
+    const chip = wrap.querySelector<HTMLButtonElement>(`.engine-chip[data-variant="${v.id}"]`);
+    if (chip) {
+      chip.classList.toggle('active', v.id === chosen.id);
+      chip.querySelector('.chip-dot')?.classList.toggle('on', v.installed);
+    }
+  }
+  if (!chosen.installed) {
+    hint.textContent = 'Not downloaded yet — click Download & Load below or press Play to install.';
+  } else if (chosen.id === 'int8') {
+    hint.textContent = 'Installed · smaller & faster on CPU (~3x less RAM).';
+  } else {
+    hint.textContent = 'Installed · full FP32 precision.';
   }
 }
 
@@ -483,6 +557,7 @@ function render(next: State | null | undefined) {
   autoBtn.textContent = cfg.auto_read ? 'Auto On' : 'Auto Off';
 
   renderBackends(next.backends || [], bk?.id || cfg.backend);
+  renderKokoroVariants(bk, bk?.variant || cfg.kokoro_variant || 'fp32');
   $('voice-select-label').textContent = bk ? `${bk.name} Voice (${bk.voiceCount})` : 'Voice';
   voicePicker.setOptions(
     (bk?.voices || []).map((v) => ({ value: v.id, label: v.label, group: v.group })),

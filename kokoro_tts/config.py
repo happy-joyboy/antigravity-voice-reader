@@ -10,6 +10,7 @@ from typing import Any
 DEFAULT_CONFIG: dict[str, Any] = {
     "auto_read": False,
     "backend": "kokoro",
+    "kokoro_variant": "fp32",
     "voices": {
         "kokoro": "af_bella",
         "voicevox": "3",
@@ -51,6 +52,9 @@ def migrate_config(raw: dict[str, Any]) -> dict[str, Any]:
     elif raw.get("engine"):
         cfg["backend"] = str(raw["engine"])
 
+    if raw.get("kokoro_variant") in ("fp32", "int8"):
+        cfg["kokoro_variant"] = str(raw["kokoro_variant"])
+
     if isinstance(raw.get("replacements"), dict):
         cfg["replacements"] = {str(k): str(v) for k, v in raw["replacements"].items()}
     cfg["voices"] = voices
@@ -84,6 +88,8 @@ def apply_config_patch(cfg: dict[str, Any], patch: dict[str, Any], valid_backend
         cand = str(patch["backend"])
         if valid_backends is None or cand in valid_backends:
             out["backend"] = cand
+    if "kokoro_variant" in patch and patch["kokoro_variant"] in ("fp32", "int8"):
+        out["kokoro_variant"] = str(patch["kokoro_variant"])
     if "voice" in patch and patch["voice"]:
         target = str(patch.get("backend") or out.get("backend", "kokoro"))
         voices[target] = str(patch["voice"])

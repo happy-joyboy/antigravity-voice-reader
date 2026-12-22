@@ -32,6 +32,12 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from kokoro_tts.config import apply_config_patch, load_config, save_config  # noqa: E402
+from kokoro_tts.models import (  # noqa: E402
+    KOKORO_VARIANTS,
+    installed_kokoro_variants,
+    kokoro_model_path,
+    normalize_variant,
+)
 
 CONFIG_PATH = BASE_DIR / "config.json"
 VENV_PYTHON = BASE_DIR / ".venv" / ("Scripts/python.exe" if IS_WINDOWS else "bin/python")
@@ -57,13 +63,41 @@ mcp = MCPServer("voice-reader")
 
 def _offline_state(note: str | None = None) -> dict[str, Any]:
     cfg = load_config(CONFIG_PATH)
+    models_dir = BASE_DIR / "models"
+    variant = normalize_variant(cfg.get("kokoro_variant", "fp32"))
+    installed = set(installed_kokoro_variants(models_dir))
+    voices_ok = (models_dir / "voices-v1.0.bin").exists() and (models_dir / "voices-v1.0.bin").stat().st_size > 0
+    model_path = kokoro_model_path(models_dir, variant)
+    kk_available = model_path.exists() and model_path.stat().st_size > 0 and voices_ok
     return {
         "ok": True,
         "daemonOnline": False,
         "idleSecondsLeft": None,
         "config": cfg,
         "backends": [
-            {"id": "kokoro", "name": "Kokoro-82M", "available": (BASE_DIR / "models" / "kokoro-v1.0.onnx").exists(), "loaded": False, "loadLabel": "Load", "unloadLabel": "Unload", "voices": [], "voiceCount": 0},
+            {
+                "id": "kokoro",
+                "name": "Kokoro-82M",
+                "available": kk_available,
+                "canDownload": True,
+                "loaded": False,
+                "loadLabel": "Load",
+                "unloadLabel": "Unload",
+                "variant": variant,
+                "loadedVariant": None,
+                "installedVariants": sorted(installed),
+                "variants": [
+                    {
+                        "id": vid,
+                        "label": info["label"],
+                        "sizeMb": info["size_mb"],
+                        "installed": vid in installed,
+                    }
+                    for vid, info in KOKORO_VARIANTS.items()
+                ],
+                "voices": [],
+                "voiceCount": 0,
+            },
             {"id": "voicevox", "name": "VOICEVOX", "available": False, "loaded": False, "loadLabel": "Start", "unloadLabel": "Stop", "voices": [], "voiceCount": 0},
         ],
         "blocks": [],
@@ -153,6 +187,7 @@ def get_state() -> types.CallToolResult:
 def update_config(
     auto_read: bool | None = None,
     backend: str | None = None,
+    kokoro_variant: str | None = None,
     voice: str | None = None,
     speed: float | None = None,
     skip_code_blocks: bool | None = None,
@@ -176,7 +211,8 @@ def backend_action(backend: str, action: str) -> types.CallToolResult:
         ok, err = _ensure_daemon()
         if not ok:
             return _wrap("", None, err)
-    data, err = _http("POST", "/backend", {"backend": backend, "action": action}, timeout=18.0)
+    timeout = 180.0 if action == "load" else 18.0
+    data, err = _http("POST", "/backend", {"backend": backend, "action": action}, timeout=timeout)
     if data is None and action == "unload":
         return _wrap(f"{backend} already off.", _offline_state(), None)
     return _wrap(f"{backend}: {action} done.", data, err)

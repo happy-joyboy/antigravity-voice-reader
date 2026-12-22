@@ -6,11 +6,18 @@ import gc
 import re
 import threading
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from kokoro_onnx import Kokoro
 
-from ..models import ensure_kokoro_models
+from ..models import (
+    KOKORO_VARIANTS,
+    ensure_kokoro_models,
+    installed_kokoro_variants,
+    kokoro_model_path,
+    normalize_variant,
+)
 from .base import TTSBackend, declick, resample_linear
 
 _CJK_RE = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
@@ -60,12 +67,24 @@ class KokoroBackend(TTSBackend):
     load_label = "Load"
     unload_label = "Unload"
 
-    def __init__(self, models_dir: Path, auto_download: bool = True) -> None:
+    def __init__(self, models_dir: Path, variant: str = "fp32", auto_download: bool = True) -> None:
         self.models_dir = models_dir
+        self._variant = normalize_variant(variant)
+        self._loaded_variant: str | None = None
         self.auto_download = auto_download
         self._lock = threading.Lock()
         self._kokoro: Kokoro | None = None
         self._voice_names: list[str] = self._read_voice_names()
+
+    def set_variant(self, variant: str) -> None:
+        v = normalize_variant(variant)
+        with self._lock:
+            if v != self._variant:
+                self._variant = v
+                if self._kokoro is not None and self._loaded_variant != v:
+                    self._kokoro = None
+                    self._loaded_variant = None
+                    gc.collect()
 
     def _read_voice_names(self) -> list[str]:
         voices_bin = self.models_dir / "voices-v1.0.bin"
@@ -78,23 +97,35 @@ class KokoroBackend(TTSBackend):
             return []
 
     def is_available(self) -> bool:
-        return (self.models_dir / "kokoro-v1.0.onnx").exists() and (self.models_dir / "voices-v1.0.bin").exists()
+        model_path = kokoro_model_path(self.models_dir, self._variant)
+        voices_path = self.models_dir / "voices-v1.0.bin"
+        return (
+            model_path.exists()
+            and model_path.stat().st_size > 0
+            and voices_path.exists()
+            and voices_path.stat().st_size > 0
+        )
 
     def is_loaded(self) -> bool:
         return self._kokoro is not None
 
     def load(self) -> tuple[bool, str | None]:
         with self._lock:
-            if self._kokoro is not None:
+            if self._kokoro is not None and self._loaded_variant == self._variant:
                 return True, None
+            if self._kokoro is not None:
+                self._kokoro = None
+                self._loaded_variant = None
+                gc.collect()
             try:
-                onnx_path = self.models_dir / "kokoro-v1.0.onnx"
+                onnx_path = kokoro_model_path(self.models_dir, self._variant)
                 voices_path = self.models_dir / "voices-v1.0.bin"
                 if not self.is_available():
                     if not self.auto_download:
-                        return False, f"Kokoro models missing in {self.models_dir}"
-                    onnx_path, voices_path = ensure_kokoro_models(self.models_dir)
+                        return False, f"Kokoro {self._variant.upper()} model missing in {self.models_dir}"
+                    onnx_path, voices_path = ensure_kokoro_models(self.models_dir, variant=self._variant)
                 self._kokoro = Kokoro(str(onnx_path), str(voices_path))
+                self._loaded_variant = self._variant
                 self._voice_names = sorted(self._kokoro.get_voices())
                 return True, None
             except Exception as exc:
@@ -104,7 +135,30 @@ class KokoroBackend(TTSBackend):
         with self._lock:
             if self._kokoro is not None:
                 self._kokoro = None
+                self._loaded_variant = None
                 gc.collect()
+
+    def status(self) -> dict[str, Any]:
+        st = super().status()
+        installed = set(installed_kokoro_variants(self.models_dir))
+        st.update(
+            {
+                "canDownload": self.auto_download,
+                "variant": self._variant,
+                "loadedVariant": self._loaded_variant,
+                "installedVariants": sorted(installed),
+                "variants": [
+                    {
+                        "id": vid,
+                        "label": info["label"],
+                        "sizeMb": info["size_mb"],
+                        "installed": vid in installed,
+                    }
+                    for vid, info in KOKORO_VARIANTS.items()
+                ],
+            }
+        )
+        return st
 
     def list_voices(self) -> list[dict[str, str]]:
         out = [{"id": p, "label": p, "group": "Blend Presets"} for p in VOICE_PRESETS]

@@ -138,9 +138,18 @@ class VoiceDaemon:
     def update_config(self, patch: dict[str, Any]) -> dict[str, Any]:
         self._touch()
         with self._lock:
+            prev_variant = self.cfg.get("kokoro_variant", "fp32")
             self.cfg = apply_config_patch(self.cfg, patch, valid_backends=set(self.backends))
             save_config(CONFIG_PATH, self.cfg)
             self.last_error = None
+            new_variant = self.cfg.get("kokoro_variant", "fp32")
+            active_backend = self.cfg.get("backend")
+        if new_variant != prev_variant:
+            if self.player.is_playing and active_backend == "kokoro":
+                self.player.stop()
+            kk = self.backends.get("kokoro")
+            if kk is not None and hasattr(kk, "set_variant"):
+                kk.set_variant(str(new_variant))
         self._broadcast()
         return self.get_state()
 

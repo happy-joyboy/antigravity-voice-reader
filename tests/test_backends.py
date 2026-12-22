@@ -3,7 +3,9 @@ import soundfile as sf
 from pathlib import Path
 
 from kokoro_tts.backends.base import TTSBackend
+from kokoro_tts.backends.kokoro import KokoroBackend
 from kokoro_tts.config import apply_config_patch, migrate_config
+from kokoro_tts.models import installed_kokoro_variants, kokoro_model_path, normalize_variant
 from kokoro_tts.player import save_blocks_wav
 
 
@@ -46,6 +48,35 @@ def test_config_migration_and_patch():
     assert updated["backend"] == "kokoro"
     assert updated["voices"]["kokoro"] == "bm_george"
     assert updated["voices"]["voicevox"] == "7"
+    assert updated["kokoro_variant"] == "fp32"
+
+    v_int8 = apply_config_patch(updated, {"kokoro_variant": "int8"})
+    assert v_int8["kokoro_variant"] == "int8"
+    v_bad = apply_config_patch(v_int8, {"kokoro_variant": "bogus"})
+    assert v_bad["kokoro_variant"] == "int8"
+    assert migrate_config({"kokoro_variant": "int8"})["kokoro_variant"] == "int8"
+
+
+def test_kokoro_variants_and_backend_status(tmp_path: Path):
+    assert normalize_variant("INT8") == "int8"
+    assert normalize_variant("unknown") == "fp32"
+    assert kokoro_model_path(tmp_path, "fp32").name == "kokoro-v1.0.onnx"
+    assert kokoro_model_path(tmp_path, "int8").name == "kokoro-v1.0.int8.onnx"
+
+    (tmp_path / "voices-v1.0.bin").write_bytes(b"v")
+    (tmp_path / "kokoro-v1.0.int8.onnx").write_bytes(b"m")
+    assert installed_kokoro_variants(tmp_path) == ["int8"]
+
+    bk = KokoroBackend(tmp_path, variant="fp32", auto_download=True)
+    assert not bk.is_available()
+    st = bk.status()
+    assert st["variant"] == "fp32"
+    assert st["canDownload"] is True
+    assert st["installedVariants"] == ["int8"]
+
+    bk.set_variant("int8")
+    assert bk.is_available()
+    assert bk.status()["variant"] == "int8"
 
 
 def test_dummy_backend_contract_and_wav_export(tmp_path: Path):
