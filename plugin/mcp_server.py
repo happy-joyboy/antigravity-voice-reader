@@ -159,6 +159,7 @@ def update_config(
     pause_sec: float | None = None,
     idle_timeout_min: int | None = None,
     idle_action: str | None = None,
+    show_mini_art: bool | None = None,
 ) -> types.CallToolResult:
     patch = {k: v for k, v in locals().items() if v is not None}
     data, _ = _http("POST", "/config", patch, timeout=3.0)

@@ -39,6 +39,7 @@ type State = {
     port: number;
     idle_timeout_min: number;
     idle_action: 'unload' | 'shutdown';
+    show_mini_art: boolean;
   };
   backends: BackendInfo[];
   blocks: string[];
@@ -67,6 +68,8 @@ let lastBackendsKey = '';
 let isDraggingSpeed = false;
 let isDraggingPause = false;
 let isCompact = false;
+let artTimer: number | null = null;
+let artTick = 0;
 let es: EventSource | null = null;
 let sseConnected = false;
 let fallbackTimer: number | null = null;
@@ -83,6 +86,98 @@ function toast(msg: string, isErr = false) {
   el.className = isErr ? 'toast show error' : 'toast show';
   if (toastTimer !== null) window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => { el.className = 'toast'; }, 2200);
+}
+
+const GRAFFITI_PLAYING = [
+  '█░█ █▀█ █ █▀▀ █▀▀',
+  '▀▄▀ █▄█ █ █▄▄ ██▄',
+  '   ON  AIR  //',
+].join('\n');
+
+const GRAFFITI_IDLE = [
+  '╔═╗ ╔═╗ ╦ ╔═╗ ╔═╗',
+  '║ ║ ║ ║ ║ ║   ║╣ ',
+  ' ▀  ╚═╝ ╩ ╚═╝ ╚═╝',
+].join('\n');
+
+const GRAFFITI_PAUSED = [
+  '┌───────────────┐',
+  '│ [◉] ═════ [◉] │',
+  '│   P A U S E   │',
+  '└───────────────┘',
+].join('\n');
+
+const GRAFFITI_SLEEP = [
+  '                 ',
+  '  ( - _ - ) zZz  ',
+  '   SERVER  OFF   ',
+  '                 ',
+].join('\n');
+
+const BARS = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+
+function drawMiniFrame() {
+  const stage = $('mini-stage');
+  const art = $('mini-art');
+  const wave = $('mini-wave');
+  const cap = $('mini-caption');
+  const online = state?.daemonOnline !== false;
+  const playing = Boolean(state?.isPlaying);
+  const paused = Boolean(state?.isPaused);
+
+  stage.classList.toggle('playing', playing);
+  stage.classList.toggle('paused', paused);
+
+  if (!online) {
+    art.textContent = GRAFFITI_SLEEP;
+    wave.textContent = '·  ·  ·  ·  ·  ·';
+    cap.textContent = 'Press Play or Start Server to wake';
+    return;
+  }
+  if (paused) {
+    art.textContent = GRAFFITI_PAUSED;
+    wave.textContent = '▂▃▂▁▃▄▂▁▂▄▃▁▂▃▂';
+    const idx = state?.pausedIndex ?? -1;
+    cap.textContent = idx >= 0 && state?.blocks[idx] ? state.blocks[idx] : 'Paused';
+    return;
+  }
+  if (playing) {
+    art.textContent = GRAFFITI_PLAYING;
+    let eq = '';
+    for (let i = 0; i < 18; i++) {
+      const v = Math.abs(Math.sin(artTick * 0.42 + i * 0.65)) * 0.72 + Math.abs(Math.cos(artTick * 0.27 - i * 0.4)) * 0.28;
+      eq += BARS[Math.min(BARS.length - 1, Math.floor(v * BARS.length))];
+    }
+    const pulse = artTick % 4 === 0 ? '‹‹ ' : artTick % 4 === 1 ? '‹  ' : artTick % 4 === 2 ? '   ' : '  ‹';
+    const pulseR = artTick % 4 === 0 ? ' ››' : artTick % 4 === 1 ? '  ›' : artTick % 4 === 2 ? '   ' : '›  ';
+    wave.textContent = `${pulse}${eq}${pulseR}`;
+    const idx = state?.currentIndex ?? -1;
+    cap.textContent = idx >= 0 && state?.blocks[idx] ? state.blocks[idx] : 'Speaking…';
+    artTick++;
+    return;
+  }
+  art.textContent = GRAFFITI_IDLE;
+  const phase = artTick % 12;
+  const calm = Array.from({ length: 18 }, (_, i) => ((i + phase) % 6 === 0 ? '∼' : (i + phase) % 3 === 0 ? '·' : ' ')).join('');
+  wave.textContent = calm;
+  const bk = state ? activeBackend(state) : undefined;
+  cap.textContent = bk ? `${bk.name} · Ready` : 'Ready';
+  artTick++;
+}
+
+function syncMiniArt() {
+  const show = isCompact && (state?.config?.show_mini_art !== false);
+  $('mini-stage').hidden = !show;
+  const shouldAnimate = show && !document.hidden;
+  if (shouldAnimate) {
+    drawMiniFrame();
+    if (artTimer === null) {
+      artTimer = window.setInterval(drawMiniFrame, state?.isPlaying ? 90 : 380);
+    }
+  } else if (artTimer !== null) {
+    window.clearInterval(artTimer);
+    artTimer = null;
+  }
 }
 
 function disconnectSSE() {
@@ -338,6 +433,8 @@ function render(next: State | null | undefined) {
   if (!isDraggingPause) { pauseEl.value = String(cfg.pause_sec ?? 0.18); $('val-pause').textContent = `${Number(pauseEl.value).toFixed(2)}s`; }
   const skipEl = $('chk-skip-code') as HTMLInputElement;
   if (document.activeElement !== skipEl) skipEl.checked = Boolean(cfg.skip_code_blocks);
+  const miniArtEl = $('chk-mini-art') as HTMLInputElement;
+  if (document.activeElement !== miniArtEl) miniArtEl.checked = cfg.show_mini_art !== false;
 
   const playBtn = $('btn-play-pause') as HTMLButtonElement;
   if (next.isPlaying) { playBtn.textContent = 'Pause'; playBtn.dataset.mode = 'pause'; }
@@ -352,6 +449,9 @@ function render(next: State | null | undefined) {
 
   setError(next.lastError || null);
   patchBlocks(next.blocks || [], next.currentIndex, next.pausedIndex, next.isPlaying, next.isPaused);
+  // Adjust animation cadence when switching between playing and idle
+  if (artTimer !== null) { window.clearInterval(artTimer); artTimer = null; }
+  syncMiniArt();
   if (online) connectSSE(cfg.port || 8765); else disconnectSSE();
 }
 
@@ -409,7 +509,9 @@ function wireUI() {
     isCompact = !isCompact;
     document.body.classList.toggle('compact', isCompact);
     $('btn-compact').textContent = isCompact ? 'Expand' : 'Mini';
+    syncMiniArt();
   });
+  document.addEventListener('visibilitychange', () => syncMiniArt());
   $('btn-toggle-settings').addEventListener('click', () => {
     const d = $('settings-drawer');
     d.hidden = !d.hidden;
@@ -452,6 +554,12 @@ function wireUI() {
   $('chk-skip-code').addEventListener('change', (e) => {
     const v = (e.target as HTMLInputElement).checked;
     void runTool('update_config', { skip_code_blocks: v }, v ? 'Skipping code' : 'Reading code');
+  });
+  $('chk-mini-art').addEventListener('change', (e) => {
+    const v = (e.target as HTMLInputElement).checked;
+    if (state) state.config.show_mini_art = v;
+    syncMiniArt();
+    void runTool('update_config', { show_mini_art: v }, v ? 'Mini art shown' : 'Mini art hidden');
   });
   $('select-history').addEventListener('change', (e) => {
     const sel = e.target as HTMLSelectElement;

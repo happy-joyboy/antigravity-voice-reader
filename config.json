@@ -1,9 +1,10 @@
 {
-  "auto_read": true,
-  "engine": "kokoro",
-  "kokoro_voice": "af_heart",
-  "kokoro_lang": "auto",
-  "voicevox_speaker": 3,
+  "auto_read": false,
+  "backend": "kokoro",
+  "voices": {
+    "kokoro": "af_heart",
+    "voicevox": "3"
+  },
   "speed": 1.0,
   "skip_code_blocks": true,
   "pause_sec": 0.18,
