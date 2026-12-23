@@ -4,6 +4,14 @@ Cross-platform (**Linux, macOS, Windows**) local read-aloud engine powered by **
 
 > **Using an AI coding agent?** Point it to [`AGENTS.md`](AGENTS.md) for the complete file map, backend contract, invariants, extension recipes, limitations, and verification commands.
 
+![Voice Reader Live Demo](assets/demo.gif)
+
+## Screenshots
+
+| Smart Cleaning & Reading Blocks | Settings, INT8 & Engine Switcher | Mini Mode · 5 Live ASCII Visualizers |
+| :---: | :---: | :---: |
+| ![Smart Cleaning & Reading Blocks](assets/overview.png) | ![Settings, INT8 & Engine Switcher](assets/settings.png) | ![Mini Mode Cassette Visualizer](assets/mini-mode.png) |
+
 ## Features
 - **Fast sub-sentence streaming:** Splits long blocks into short micro-clauses under the hood (`--latency 30ms` on PipeWire / PortAudio `sounddevice` on Windows & macOS) so audio starts in ~0.5–0.7 s while keeping UI blocks clean.
 - **Lazy model loading & idle auto-sleep:** Starts at `0 MB` RAM; unload models or shut down the background server automatically after 5–60 min idle (or manually from **Settings → Models & Power**).
