@@ -52,6 +52,7 @@ CLI / REPL (kokoro_tts/cli.py via ./say or say.cmd)
 | `kokoro_tts/cli.py` | CLI & warm REPL sharing the same backends and `BlockPlayer` | `--backend`, `--voice`, `--speed`, `--pause`, `--file`, `--blocks`, `--only`, `--from`, `--out`, `--list`, `--demo`, `--repl`, `--kokoro-model`, `--keep-code`, `--keep-parens`, `--keep-tables` |
 | `kokoro_tts/backends/base.py` | Pluggable backend interface & audio helpers | `TTSBackend` (6 abstract methods), `declick()`, `resample_linear()` |
 | `kokoro_tts/backends/kokoro.py` | In-process Kokoro-82M ONNX backend (54 voices, blends, 9 languages, FP32/INT8) | `KokoroBackend`, `VOICE_PRESETS`, `set_variant()`, `pick_lang()` |
+| `kokoro_tts/backends/supertonic.py` | In-process Supertonic 3 ONNX backend (31 languages incl. Arabic, 10 voices + custom `.json` styles, on-demand ~400 MB download) | `SupertonicBackend`, `pick_lang()`, `default_supertonic_cache_dir()` |
 | `kokoro_tts/backends/voicevox.py` | External local HTTP backend for VOICEVOX Engine (`127.0.0.1:50021`) | `VoicevoxBackend` (manages spawn/stop via PID file + `/version`, `/speakers`, `/audio_query`, `/synthesis`) |
 | `kokoro_tts/backends/__init__.py` | Backend registry | `create_backends(app_dir, cfg)` — register new engines here |
 | `plugin/mcp_server.py` | MCP App server exposing UI resource & app-only tools | `open_voice_reader`, `get_state`, `update_config`, `backend_action`, `ingest_text`, `play_blocks`, `pause_playback`, `resume_playback`, `stop_playback`, `select_history`, `start_daemon`, `shutdown_daemon` |
@@ -68,15 +69,17 @@ CLI / REPL (kokoro_tts/cli.py via ./say or say.cmd)
 ## 4. What It Can & Cannot Do
 
 ### Currently Supported
-- **Local TTS:** Kokoro-82M ONNX in **FP32** (311 MB) or **INT8** (88 MB, ~1.75× faster load, ~38% lower RSS delta), 54 voices across 9 languages + weighted voice blending (`af_heart:0.6+jf_alpha:0.4`).
+- **Local TTS:**
+  - **Kokoro-82M ONNX** in **FP32** (311 MB) or **INT8** (88 MB, ~1.75× faster load, ~38% lower RSS delta), 54 voices across 9 languages + weighted voice blending (`af_heart:0.6+jf_alpha:0.4`).
+  - **Supertonic 3 ONNX** (~400 MB, downloaded on demand into `~/.cache/supertonic3` when first clicked/played), 31 languages including Arabic/English/Japanese/Korean, 10 built-in voices (`F1`–`F5`, `M1`–`M5`) + custom Voice Builder `.json` styles in `models/supertonic_voices/`.
 - **Optional external engine:** VOICEVOX Engine (auto-detected if binary exists in `voicevox_engine/` or `VOICEVOX_BIN` env var).
 - **Ordered 10-stage text cleaning:** Strips fenced code blocks, Markdown & TSV tables, LaTeX math (keeps currency like `$100`), links/images/URLs/HTML, `(...)` and `（...）` parentheticals (incl. nested), long Unix/Windows/`file://` paths, symbols/emojis/box-drawing, custom regex `strip_patterns`, and literal `replacements`.
 - **Playback & power:** Gapless streaming, sub-sentence micro-chunks, real Pause/Resume, block selection, WAV export, last-10 reply history, lazy model loading, idle auto-unload/shutdown.
 - **UI:** Pure SEP-1865 host CSS variable syncing (light/dark themes), searchable rounded `CustomPicker`, collapsible `+ Paste`, animated Mini ASCII/graffiti visualizer.
 
 ### Current Limitations (Know Before Building)
-- **No built-in zero-shot voice cloning** (Kokoro uses fixed style embeddings only).
-- **No built-in Arabic or Thai voice** in Kokoro-82M upstream.
+- **No built-in zero-shot voice cloning** (Kokoro uses fixed style embeddings; Supertonic 3 loads pre-exported Voice Builder `.json` styles).
+- **No built-in Thai voice** (Kokoro covers 9 languages; Supertonic 3 covers 31 incl. Arabic).
 - **No drop-in `custom_backends/` auto-loader yet** — registering a backend requires 1 line in `kokoro_tts/backends/__init__.py`.
 - **No declarative per-backend UI schema yet** — only Kokoro's FP32/INT8 chips are rendered specially in `ui-src/app.ts`; extra per-engine settings (reference `.wav`, API key, emotion sliders) require manual UI additions.
 - **Single shared daemon playback queue** — overlapping replies from concurrent chats replace the active queue (previous replies stay in History).

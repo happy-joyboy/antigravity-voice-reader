@@ -75,7 +75,7 @@ _ABBREV_RE = re.compile(
 )
 _ABBREV_PLACEHOLDER = "<DOT>"
 _DECIMAL_RE = re.compile(r"(\d)\.(\d)")
-_SENTENCE_BREAK_RE = re.compile(r"(?<=[.!?。！？])\s+")
+_SENTENCE_BREAK_RE = re.compile(r"(?<=[.!?。！？؟])\s+")
 
 
 def _strip_parentheses(text: str) -> str:

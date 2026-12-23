@@ -13,6 +13,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "kokoro_variant": "fp32",
     "voices": {
         "kokoro": "af_bella",
+        "supertonic": "F1",
         "voicevox": "3",
     },
     "speed": 1.0,

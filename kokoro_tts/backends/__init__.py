@@ -7,6 +7,7 @@ from typing import Any
 
 from .base import TTSBackend
 from .kokoro import KokoroBackend
+from .supertonic import SupertonicBackend
 from .voicevox import VoicevoxBackend
 
 
@@ -15,8 +16,9 @@ def create_backends(app_dir: Path, cfg: dict[str, Any]) -> dict[str, TTSBackend]
     vv_url = str(cfg.get("voicevox_url", "http://127.0.0.1:50021"))
     return {
         "kokoro": KokoroBackend(app_dir / "models", variant=str(cfg.get("kokoro_variant", "fp32"))),
+        "supertonic": SupertonicBackend(app_dir),
         "voicevox": VoicevoxBackend(app_dir, base_url=vv_url),
     }
 
 
-__all__ = ["TTSBackend", "KokoroBackend", "VoicevoxBackend", "create_backends"]
+__all__ = ["TTSBackend", "KokoroBackend", "SupertonicBackend", "VoicevoxBackend", "create_backends"]

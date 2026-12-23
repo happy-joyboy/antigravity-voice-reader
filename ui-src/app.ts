@@ -564,7 +564,9 @@ function render(next: State | null | undefined) {
   voicePicker.setOptions(
     (bk?.voices || []).map((v) => ({ value: v.id, label: v.label, group: v.group })),
     voiceId,
-    bk?.loaded ? 'Select a voice…' : `${bk?.loadLabel || 'Load'} ${bk?.name || 'engine'} to list voices`,
+    bk && !bk.loaded && !bk.available && bk.canDownload
+      ? `Click Download & Load (or Play) to install ${bk.name}`
+      : bk?.loaded ? 'Select a voice…' : `${bk?.loadLabel || 'Load'} ${bk?.name || 'engine'} to list voices`,
   );
 
   historyPicker.setOptions(

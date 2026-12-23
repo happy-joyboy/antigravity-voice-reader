@@ -4,6 +4,7 @@ from pathlib import Path
 
 from kokoro_tts.backends.base import TTSBackend
 from kokoro_tts.backends.kokoro import KokoroBackend
+from kokoro_tts.backends.supertonic import SupertonicBackend
 from kokoro_tts.config import apply_config_patch, migrate_config
 from kokoro_tts.models import installed_kokoro_variants, kokoro_model_path, normalize_variant
 from kokoro_tts.player import save_blocks_wav
@@ -82,6 +83,28 @@ def test_kokoro_variants_and_backend_status(tmp_path: Path):
     bk.set_variant("int8")
     assert bk.is_available()
     assert bk.status()["variant"] == "int8"
+
+
+def test_supertonic_backend_lang_and_status(tmp_path: Path):
+    cache_dir = tmp_path / "st_cache"
+    custom_dir = tmp_path / "models" / "supertonic_voices"
+    custom_dir.mkdir(parents=True)
+    (custom_dir / "my_clone.json").write_text("{}", encoding="utf-8")
+
+    bk = SupertonicBackend(app_dir=tmp_path, cache_dir=cache_dir, auto_download=True)
+    assert not bk.is_available()
+    assert not bk.is_loaded()
+    st = bk.status()
+    assert st["id"] == "supertonic"
+    assert st["canDownload"] is True
+    assert st["voiceCount"] == 11  # 10 built-in + 1 custom .json
+    assert any(v["group"] == "Custom Voices" and v["label"] == "My Clone" for v in st["voices"])
+
+    assert bk.pick_lang("مرحبا بالعالم") == "ar"
+    assert bk.pick_lang("こんにちは") == "ja"
+    assert bk.pick_lang("안녕하세요") == "ko"
+    assert bk.pick_lang("Привет мир") == "ru"
+    assert bk.pick_lang("Hello world") == "en"
 
 
 def test_dummy_backend_contract_and_wav_export(tmp_path: Path):

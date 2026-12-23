@@ -31,6 +31,7 @@ BASE_DIR = _app_dir()
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+from kokoro_tts.backends.supertonic import SupertonicBackend  # noqa: E402
 from kokoro_tts.config import apply_config_patch, load_config, save_config  # noqa: E402
 from kokoro_tts.models import (  # noqa: E402
     KOKORO_VARIANTS,
@@ -97,6 +98,17 @@ def _offline_state(note: str | None = None) -> dict[str, Any]:
                 ],
                 "voices": [],
                 "voiceCount": 0,
+            },
+            {
+                "id": "supertonic",
+                "name": "Supertonic 3",
+                "available": SupertonicBackend(BASE_DIR).is_available(),
+                "canDownload": True,
+                "loaded": False,
+                "loadLabel": "Load",
+                "unloadLabel": "Unload",
+                "voices": SupertonicBackend(BASE_DIR).list_voices(),
+                "voiceCount": len(SupertonicBackend(BASE_DIR).list_voices()),
             },
             {"id": "voicevox", "name": "VOICEVOX", "available": False, "loaded": False, "loadLabel": "Start", "unloadLabel": "Stop", "voices": [], "voiceCount": 0},
         ],
@@ -213,7 +225,7 @@ def backend_action(backend: str, action: str) -> types.CallToolResult:
         ok, err = _ensure_daemon()
         if not ok:
             return _wrap("", None, err)
-    timeout = 180.0 if action == "load" else 18.0
+    timeout = 300.0 if action == "load" else 18.0
     data, err = _http("POST", "/backend", {"backend": backend, "action": action}, timeout=timeout)
     if data is None and action == "unload":
         return _wrap(f"{backend} already off.", _offline_state(), None)
