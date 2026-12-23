@@ -70,7 +70,7 @@ On Windows, replace `./say` with `.\say.cmd`.
 | `port` | `8765` | Local HTTP/SSE daemon port (`127.0.0.1`). |
 
 ## Add a Custom TTS Backend
-Create one file implementing `TTSBackend` (e.g. `kokoro_tts/backends/my_engine.py`):
+Create one file implementing `TTSBackend` (e.g. `voice_reader/backends/my_engine.py`):
 
 ```python
 import numpy as np
@@ -94,7 +94,7 @@ class MyBackend(TTSBackend):
         return declick(pcm)
 ```
 
-Then register `"my_engine": MyBackend()` in `kokoro_tts/backends/__init__.py` — the daemon, CLI, MCP server, and UI engine chips all pick it up automatically.
+Then register `"my_engine": MyBackend()` in `voice_reader/backends/__init__.py` — the daemon, CLI, MCP server, and UI engine chips all pick it up automatically.
 
 ## For AI Agents & Contributors
 See [`AGENTS.md`](AGENTS.md) for the complete architecture diagram, every module's responsibility, what the project can and cannot do, exact extension recipes (backends, cleaner rules, UI settings), invariants, and improvement roadmap.

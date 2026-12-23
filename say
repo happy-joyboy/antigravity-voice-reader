@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PYTHONPATH="$DIR" exec "$DIR/.venv/bin/python" -m kokoro_tts.cli "$@"
+PYTHONPATH="$DIR" exec "$DIR/.venv/bin/python" -m voice_reader.cli "$@"

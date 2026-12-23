@@ -16,7 +16,7 @@ Antigravity Stop Hook (hook_stop.py, stdlib-only)
   ── POST /ingest ──┐
 Antigravity UI (plugin/ui/app.html, SEP-1865 MCP App)
   ── MCP tools (plugin/mcp_server.py) ──┤
-CLI / REPL (kokoro_tts/cli.py via ./say or say.cmd)
+CLI / REPL (voice_reader/cli.py via ./say or say.cmd)
                                         ▼
                         HTTP + SSE Daemon (daemon.py)
                             127.0.0.1:8765 (default)
@@ -41,20 +41,20 @@ CLI / REPL (kokoro_tts/cli.py via ./say or say.cmd)
 
 | Path | Responsibility | Key Symbols / Notes |
 | --- | --- | --- |
-| `kokoro_tts/config.py` | Single source of truth for config defaults, legacy migration, and validated patching | `DEFAULT_CONFIG`, `migrate_config()`, `load_config()`, `save_config()`, `apply_config_patch()` |
-| `kokoro_tts/cleaner.py` | Ordered 10-stage markdown-to-speech cleaner, block splitter, micro-chunker | `clean_markdown()`, `clean_and_split()`, `split_micro_chunks()`, `parse_block_selection()`, `_strip_parentheses()`, `_strip_tables()` |
-| `kokoro_tts/models.py` | Atomic downloader & registry for Kokoro ONNX weights (`fp32` 311 MB, `int8` 88 MB) | `KOKORO_VARIANTS`, `normalize_variant()`, `kokoro_model_path()`, `installed_kokoro_variants()`, `ensure_kokoro_models()` |
-| `kokoro_tts/audio.py` | Cross-platform gapless raw float32 PCM streaming | `SAMPLE_RATE` (`24000`), `linux_stream_command()`, `open_audio_stream()` |
-| `kokoro_tts/player.py` | Thread-safe lookahead player with pause/resume & WAV export | `BlockPlayer`, `save_blocks_wav()`; calls `split_micro_chunks()` for fast TTFB |
-| `kokoro_tts/daemon.py` | Thin HTTP + SSE server, lazy backend load, idle watchdog, history (last 10) | `VoiceDaemon`, `Handler`, endpoints: `/state`, `/health`, `/events`, `/ingest`, `/play`, `/pause`, `/resume`, `/stop`, `/config`, `/history/select`, `/backend`, `/shutdown` |
-| `kokoro_tts/hook_stop.py` | Stdlib-only Antigravity `Stop` hook | `find_latest_model_reply()`, `get_full_content()`, `post_ingest()`, `ensure_daemon()`; reads `transcript_full.jsonl` when truncated |
-| `kokoro_tts/platform_utils.py` | OS-agnostic paths, detached spawning, locking, PID termination, VOICEVOX lookup | `get_app_dir()`, `get_runtime_dir()`, `get_venv_python()`, `detached_popen_kwargs()`, `file_lock()`, `terminate_pid()`, `find_voicevox_bin()` |
-| `kokoro_tts/cli.py` | CLI & warm REPL sharing the same backends and `BlockPlayer` | `--backend`, `--voice`, `--speed`, `--pause`, `--file`, `--blocks`, `--only`, `--from`, `--out`, `--list`, `--demo`, `--repl`, `--kokoro-model`, `--keep-code`, `--keep-parens`, `--keep-tables` |
-| `kokoro_tts/backends/base.py` | Pluggable backend interface & audio helpers | `TTSBackend` (6 abstract methods), `declick()`, `resample_linear()` |
-| `kokoro_tts/backends/kokoro.py` | In-process Kokoro-82M ONNX backend (54 voices, blends, 9 languages, FP32/INT8) | `KokoroBackend`, `VOICE_PRESETS`, `set_variant()`, `pick_lang()` |
-| `kokoro_tts/backends/supertonic.py` | In-process Supertonic 3 ONNX backend (31 languages incl. Arabic, 10 voices + custom `.json` styles, on-demand ~400 MB download) | `SupertonicBackend`, `pick_lang()`, `default_supertonic_cache_dir()` |
-| `kokoro_tts/backends/voicevox.py` | External local HTTP backend for VOICEVOX Engine (`127.0.0.1:50021`) | `VoicevoxBackend` (manages spawn/stop via PID file + `/version`, `/speakers`, `/audio_query`, `/synthesis`) |
-| `kokoro_tts/backends/__init__.py` | Backend registry | `create_backends(app_dir, cfg)` — register new engines here |
+| `voice_reader/config.py` | Single source of truth for config defaults, legacy migration, and validated patching | `DEFAULT_CONFIG`, `migrate_config()`, `load_config()`, `save_config()`, `apply_config_patch()` |
+| `voice_reader/cleaner.py` | Ordered 10-stage markdown-to-speech cleaner, block splitter, micro-chunker | `clean_markdown()`, `clean_and_split()`, `split_micro_chunks()`, `parse_block_selection()`, `_strip_parentheses()`, `_strip_tables()` |
+| `voice_reader/models.py` | Atomic downloader & registry for Kokoro ONNX weights (`fp32` 311 MB, `int8` 88 MB) | `KOKORO_VARIANTS`, `normalize_variant()`, `kokoro_model_path()`, `installed_kokoro_variants()`, `ensure_kokoro_models()` |
+| `voice_reader/audio.py` | Cross-platform gapless raw float32 PCM streaming | `SAMPLE_RATE` (`24000`), `linux_stream_command()`, `open_audio_stream()` |
+| `voice_reader/player.py` | Thread-safe lookahead player with pause/resume & WAV export | `BlockPlayer`, `save_blocks_wav()`; calls `split_micro_chunks()` for fast TTFB |
+| `voice_reader/daemon.py` | Thin HTTP + SSE server, lazy backend load, idle watchdog, history (last 10) | `VoiceDaemon`, `Handler`, endpoints: `/state`, `/health`, `/events`, `/ingest`, `/play`, `/pause`, `/resume`, `/stop`, `/config`, `/history/select`, `/backend`, `/shutdown` |
+| `voice_reader/hook_stop.py` | Stdlib-only Antigravity `Stop` hook | `find_latest_model_reply()`, `get_full_content()`, `post_ingest()`, `ensure_daemon()`; reads `transcript_full.jsonl` when truncated |
+| `voice_reader/platform_utils.py` | OS-agnostic paths, detached spawning, locking, PID termination, VOICEVOX lookup | `get_app_dir()`, `get_runtime_dir()`, `get_venv_python()`, `detached_popen_kwargs()`, `file_lock()`, `terminate_pid()`, `find_voicevox_bin()` |
+| `voice_reader/cli.py` | CLI & warm REPL sharing the same backends and `BlockPlayer` | `--backend`, `--voice`, `--speed`, `--pause`, `--file`, `--blocks`, `--only`, `--from`, `--out`, `--list`, `--demo`, `--repl`, `--kokoro-model`, `--keep-code`, `--keep-parens`, `--keep-tables` |
+| `voice_reader/backends/base.py` | Pluggable backend interface & audio helpers | `TTSBackend` (6 abstract methods), `declick()`, `resample_linear()` |
+| `voice_reader/backends/kokoro.py` | In-process Kokoro-82M ONNX backend (54 voices, blends, 9 languages, FP32/INT8) | `KokoroBackend`, `VOICE_PRESETS`, `set_variant()`, `pick_lang()` |
+| `voice_reader/backends/supertonic.py` | In-process Supertonic 3 ONNX backend (31 languages incl. Arabic, 10 voices + custom `.json` styles, on-demand ~400 MB download) | `SupertonicBackend`, `pick_lang()`, `default_supertonic_cache_dir()` |
+| `voice_reader/backends/voicevox.py` | External local HTTP backend for VOICEVOX Engine (`127.0.0.1:50021`) | `VoicevoxBackend` (manages spawn/stop via PID file + `/version`, `/speakers`, `/audio_query`, `/synthesis`) |
+| `voice_reader/backends/__init__.py` | Backend registry | `create_backends(app_dir, cfg)` — register new engines here |
 | `plugin/mcp_server.py` | MCP App server exposing UI resource & app-only tools | `open_voice_reader`, `get_state`, `update_config`, `backend_action`, `ingest_text`, `play_blocks`, `pause_playback`, `resume_playback`, `stop_playback`, `select_history`, `start_daemon`, `shutdown_daemon` |
 | `plugin/plugin.json` | Antigravity plugin manifest | Name, logo (`assets/logo.svg`), suggested prompts |
 | `plugin/ui/app.html` | **Pre-built** single-file self-contained MCP App HTML | Generated by `ui-src/build.mjs` — commit this so users don't need Node.js |
@@ -80,7 +80,7 @@ CLI / REPL (kokoro_tts/cli.py via ./say or say.cmd)
 ### Current Limitations (Know Before Building)
 - **No built-in zero-shot voice cloning** (Kokoro uses fixed style embeddings; Supertonic 3 loads pre-exported Voice Builder `.json` styles).
 - **No built-in Thai voice** (Kokoro covers 9 languages; Supertonic 3 covers 31 incl. Arabic).
-- **No drop-in `custom_backends/` auto-loader yet** — registering a backend requires 1 line in `kokoro_tts/backends/__init__.py`.
+- **No drop-in `custom_backends/` auto-loader yet** — registering a backend requires 1 line in `voice_reader/backends/__init__.py`.
 - **No declarative per-backend UI schema yet** — only Kokoro's FP32/INT8 chips are rendered specially in `ui-src/app.ts`; extra per-engine settings (reference `.wav`, API key, emotion sliders) require manual UI additions.
 - **Single shared daemon playback queue** — overlapping replies from concurrent chats replace the active queue (previous replies stay in History).
 - **Sentence splitter** (`_SENTENCE_BREAK_RE` in `cleaner.py`) currently splits on `. ! ? 。 ！ ？`; Arabic `؟` and space-less Thai chunking are not yet tuned.
@@ -89,7 +89,7 @@ CLI / REPL (kokoro_tts/cli.py via ./say or say.cmd)
 ## 5. Agent Extension Recipes
 
 ### Recipe A — Add a New TTS Backend (1 File + 1 Line)
-1. Create `kokoro_tts/backends/my_engine.py` implementing `TTSBackend`:
+1. Create `voice_reader/backends/my_engine.py` implementing `TTSBackend`:
 
 ```python
 from __future__ import annotations
@@ -126,7 +126,7 @@ class MyBackend(TTSBackend):
         return declick(resample_linear(pcm, src_sr))  # always return 24 kHz float32
 ```
 
-2. Register it in `kokoro_tts/backends/__init__.py`:
+2. Register it in `voice_reader/backends/__init__.py`:
 
 ```python
 "my_engine": MyBackend(),
@@ -146,12 +146,12 @@ The daemon, CLI (`-b my_engine`), UI engine chips, searchable voice picker, **Mo
   }
   ```
   Invalid regexes in `strip_patterns` are safely skipped without crashing.
-- **In Python (`kokoro_tts/cleaner.py`):** add a compiled regex near the top and call `.sub(...)` inside `clean_markdown()` at the right pipeline stage:
+- **In Python (`voice_reader/cleaner.py`):** add a compiled regex near the top and call `.sub(...)` inside `clean_markdown()` at the right pipeline stage:
   1. Fenced code blocks → 2. Tables → 3. LaTeX math → 4. Links/images/code/URLs/HTML → 5. Parentheses → 6. File paths → 7. Symbol words & emoji/glyph strip → 8. `strip_patterns` → 9. `replacements` → 10. Per-line markdown/snake_case/punctuation-space polish.
 
 ### Recipe C — Add a New Setting + UI Control (5-Step Checklist)
-1. `kokoro_tts/config.py`: add key to `DEFAULT_CONFIG`, `migrate_config()`, and `apply_config_patch()`.
-2. `kokoro_tts/daemon.py`: read `self.cfg.get("<key>")` where needed (and react in `update_config()` if changing live state).
+1. `voice_reader/config.py`: add key to `DEFAULT_CONFIG`, `migrate_config()`, and `apply_config_patch()`.
+2. `voice_reader/daemon.py`: read `self.cfg.get("<key>")` where needed (and react in `update_config()` if changing live state).
 3. `plugin/mcp_server.py`: add `<key>: <type> | None = None` to `update_config(...)`.
 4. `ui-src/template.html` + `ui-src/app.ts`: add the control using SEP-1865 CSS vars, add field to `State['config']`, sync in `render()`, send via `runTool('update_config', { <key>: val })` in `wireUI()`.
 5. Rebuild UI: `cd ui-src && npm run build` (updates `plugin/ui/app.html`).
@@ -179,7 +179,7 @@ curl -s -X POST http://127.0.0.1:8765/shutdown > /dev/null || true
 ```
 
 ## 8. Improvement Roadmap (Good Next Tasks)
-- **Drop-in `custom_backends/` auto-discovery** in `kokoro_tts/backends/__init__.py` so users can add backends without editing repo files.
+- **Drop-in `custom_backends/` auto-discovery** in `voice_reader/backends/__init__.py` so users can add backends without editing repo files.
 - **Declarative per-backend settings schema** on `TTSBackend` (e.g., `extra_settings()`) so engines can render custom controls (reference `.wav` picker, API key field, precision chips) automatically in the UI.
 - **Additional lightweight backends:** **Supertonic 3 ONNX** (Arabic + multilingual CPU), **Nabra-7M-Distill-ONNX** (16 MB Apache-2.0 Gulf Arabic), **Chatterbox Turbo ONNX** (English zero-shot cloning on 6 GB GPU), or **ZONOS3-Mini GGUF** (43+ langs via external C++ HTTP server).
 - **Non-Latin sentence splitting:** add Arabic `؟` and space-less Thai chunking heuristics in `cleaner.py`.

@@ -1,8 +1,8 @@
 import json
 from pathlib import Path
 
-from kokoro_tts.hook_stop import find_latest_model_reply
-from kokoro_tts.platform_utils import (
+from voice_reader.hook_stop import find_latest_model_reply
+from voice_reader.platform_utils import (
     detached_popen_kwargs,
     file_lock,
     get_runtime_dir,

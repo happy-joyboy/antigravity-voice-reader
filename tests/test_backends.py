@@ -2,12 +2,12 @@ import numpy as np
 import soundfile as sf
 from pathlib import Path
 
-from kokoro_tts.backends.base import TTSBackend
-from kokoro_tts.backends.kokoro import KokoroBackend
-from kokoro_tts.backends.supertonic import SupertonicBackend
-from kokoro_tts.config import apply_config_patch, migrate_config
-from kokoro_tts.models import installed_kokoro_variants, kokoro_model_path, normalize_variant
-from kokoro_tts.player import save_blocks_wav
+from voice_reader.backends.base import TTSBackend
+from voice_reader.backends.kokoro import KokoroBackend
+from voice_reader.backends.supertonic import SupertonicBackend
+from voice_reader.config import apply_config_patch, migrate_config
+from voice_reader.models import installed_kokoro_variants, kokoro_model_path, normalize_variant
+from voice_reader.player import save_blocks_wav
 
 
 class DummyBackend(TTSBackend):

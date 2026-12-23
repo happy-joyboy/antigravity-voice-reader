@@ -31,9 +31,9 @@ BASE_DIR = _app_dir()
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from kokoro_tts.backends.supertonic import SupertonicBackend  # noqa: E402
-from kokoro_tts.config import apply_config_patch, load_config, save_config  # noqa: E402
-from kokoro_tts.models import (  # noqa: E402
+from voice_reader.backends.supertonic import SupertonicBackend  # noqa: E402
+from voice_reader.config import apply_config_patch, load_config, save_config  # noqa: E402
+from voice_reader.models import (  # noqa: E402
     KOKORO_VARIANTS,
     installed_kokoro_variants,
     kokoro_model_path,
@@ -150,7 +150,7 @@ def _ensure_daemon(wait_sec: float = 4.5) -> tuple[bool, str | None]:
     )
     try:
         with DAEMON_LOG.open("a", encoding="utf-8") as logf:
-            subprocess.Popen([str(py), "-m", "kokoro_tts.daemon"], cwd=str(BASE_DIR), env=env, stdin=subprocess.DEVNULL, stdout=logf, stderr=logf, **kwargs)
+            subprocess.Popen([str(py), "-m", "voice_reader.daemon"], cwd=str(BASE_DIR), env=env, stdin=subprocess.DEVNULL, stdout=logf, stderr=logf, **kwargs)
     except Exception as exc:
         return False, str(exc)
     deadline = time.time() + wait_sec

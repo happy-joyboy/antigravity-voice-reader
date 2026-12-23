@@ -1,4 +1,4 @@
-from kokoro_tts.cleaner import clean_and_split, clean_markdown, parse_block_selection
+from voice_reader.cleaner import clean_and_split, clean_markdown, parse_block_selection
 
 
 def test_clean_markdown_strips_code_and_links():
@@ -65,7 +65,7 @@ def test_parse_block_selection():
 
 
 def test_split_micro_chunks():
-    from kokoro_tts.cleaner import split_micro_chunks
+    from voice_reader.cleaner import split_micro_chunks
 
     long_block = (
         "Here is the quick summary of your changes. "

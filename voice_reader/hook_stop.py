@@ -22,7 +22,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from kokoro_tts.platform_utils import (  # noqa: E402
+from voice_reader.platform_utils import (  # noqa: E402
     detached_popen_kwargs,
     file_lock,
     get_app_dir,
@@ -161,7 +161,7 @@ def ensure_daemon(port: int, wait_sec: float = 3.5) -> bool:
                 env["VOICE_READER_HOME"] = str(BASE_DIR)
                 with DAEMON_LOG.open("a", encoding="utf-8") as logf:
                     subprocess.Popen(
-                        [str(py), "-m", "kokoro_tts.daemon"],
+                        [str(py), "-m", "voice_reader.daemon"],
                         cwd=str(BASE_DIR),
                         env=env,
                         stdin=subprocess.DEVNULL,

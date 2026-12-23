@@ -36,7 +36,7 @@ def resample_linear(samples: np.ndarray, src_sr: int, dst_sr: int = SAMPLE_RATE)
 
 
 class TTSBackend(ABC):
-    """Implement this class in one file under kokoro_tts/backends/ to add a new TTS engine."""
+    """Implement this class in one file under voice_reader/backends/ to add a new TTS engine."""
 
     id: str
     name: str

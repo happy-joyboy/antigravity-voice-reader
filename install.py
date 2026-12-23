@@ -43,13 +43,13 @@ def download_models(model_choice: str = "fp32") -> None:
             [
                 str(py),
                 "-c",
-                f"import sys; sys.path.insert(0, {str(REPO_DIR)!r}); from pathlib import Path; from kokoro_tts.models import ensure_kokoro_models; ensure_kokoro_models(Path({str(REPO_DIR / 'models')!r}), variant={variant!r})",
+                f"import sys; sys.path.insert(0, {str(REPO_DIR)!r}); from pathlib import Path; from voice_reader.models import ensure_kokoro_models; ensure_kokoro_models(Path({str(REPO_DIR / 'models')!r}), variant={variant!r})",
             ],
             cwd=str(REPO_DIR),
         )
     if model_choice == "int8":
         sys.path.insert(0, str(REPO_DIR))
-        from kokoro_tts.config import apply_config_patch, load_config, save_config
+        from voice_reader.config import apply_config_patch, load_config, save_config
 
         cfg_path = REPO_DIR / "config.json"
         save_config(cfg_path, apply_config_patch(load_config(cfg_path), {"kokoro_variant": "int8"}))
@@ -67,7 +67,7 @@ def install_plugin() -> None:
                 shutil.copy2(src, dst_sub / src.name)
 
     py_str = str(venv_python() if venv_python().exists() else Path(sys.executable))
-    hook_script = str(REPO_DIR / "kokoro_tts" / "hook_stop.py")
+    hook_script = str(REPO_DIR / "voice_reader" / "hook_stop.py")
 
     mcp_cfg = {
         "mcpServers": {
