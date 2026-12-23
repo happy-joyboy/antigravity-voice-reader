@@ -171,6 +171,7 @@ The daemon, CLI (`-b my_engine`), `plugin/mcp_server.py` offline state, UI engin
 - **Cross-platform rules:** Use `platform_utils.py` for paths, locking (`fcntl`/`msvcrt`), and detached spawning. Never hardcode `/home/...` or `/tmp/...`.
 - **`hook_stop.py` must stay stdlib-only**, exit `0`, print `{}`, and only record `hook-state.json` after HTTP `200` from `/ingest`.
 - **After changing plugin/daemon code locally:** sync with `install.py --skip-install --skip-models` and send `POST http://127.0.0.1:8765/shutdown` so the next request spawns a fresh daemon.
+- **After adding/changing MCP tools in `plugin/mcp_server.py`:** toggle **Voice Reader** Off → On in Antigravity Plugins (or restart Antigravity) so the long-lived stdio MCP server respawns with the updated tool schema.
 
 ## 7. Verification & Release Commands
 

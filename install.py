@@ -114,6 +114,7 @@ def main() -> int:
         download_models(args.kokoro_model)
     install_plugin()
     print("Done! Open Voice Reader from Antigravity's Side Pane '+' menu or left sidebar.")
+    print("Note: if updating an existing install, toggle Voice Reader Off -> On in Antigravity Plugins (or restart Antigravity) to reload new MCP tools.")
     return 0
 
 

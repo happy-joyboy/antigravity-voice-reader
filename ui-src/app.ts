@@ -835,14 +835,14 @@ async function runTool(name: string, args: Record<string, unknown> = {}, okToast
     const sc = res?.structuredContent as unknown as State | undefined;
     if (res?.isError || (sc && sc.ok === false)) {
       const msg = sc?.lastError || (res?.content?.[0] && 'text' in res.content[0] ? String(res.content[0].text) : '') || `${name} failed`;
-      setError(msg); toast(msg, true); return false;
+      setError(msg); return false;
     }
     if (sc && sc.config) render(sc);
     if (okToast) toast(okToast, false);
     return true;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    setError(msg); toast(msg, true); return false;
+    setError(msg); return false;
   }
 }
 
