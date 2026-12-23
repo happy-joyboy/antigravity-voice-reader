@@ -186,6 +186,7 @@ class VoiceDaemon:
             skip_parentheses=bool(self.cfg.get("skip_parentheses", True)),
             skip_tables=bool(self.cfg.get("skip_tables", True)),
             replacements=self.cfg.get("replacements") or None,
+            strip_patterns=self.cfg.get("strip_patterns") or None,
         )
         if not blocks:
             return self.get_state()

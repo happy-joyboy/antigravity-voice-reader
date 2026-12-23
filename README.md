@@ -2,11 +2,13 @@
 
 Cross-platform (**Linux, macOS, Windows**) local read-aloud engine powered by **Kokoro-82M** (54 voices + voice blending) with optional **VOICEVOX** support, wired into **Antigravity** via a theme-synced MCP App side pane and sidebar.
 
+> **Using an AI coding agent?** Point it to [`AGENTS.md`](AGENTS.md) for the complete file map, backend contract, invariants, extension recipes, limitations, and verification commands.
+
 ## Features
 - **Fast sub-sentence streaming:** Splits long blocks into short micro-clauses under the hood (`--latency 30ms` on PipeWire / PortAudio `sounddevice` on Windows & macOS) so audio starts in ~0.5–0.7 s while keeping UI blocks clean.
 - **Lazy model loading & idle auto-sleep:** Starts at `0 MB` RAM; unload models or shut down the background server automatically after 5–60 min idle (or manually from **Settings → Models & Power**).
 - **Theme-synced Antigravity UI:** Uses SEP-1865 host CSS variables to match any light or dark theme. Includes **Auto On/Off**, searchable rounded pickers, scalable engine chips, collapsible **+ Paste** box, live **Mini ASCII/graffiti visualizer**, real **Pause / Resume**, last-10 **History**, and keyed **Reading Blocks**.
-- **Smart markdown cleaner:** Strips emojis, decorative glyphs, box drawing, LaTeX math (preserving currency like `$100`), fenced code blocks, text inside parentheses `(...)` / `（...）`, Markdown or tab-separated tables, and long file paths (`file:///.../daemon.py` → `daemon.py`); normalizes arrows/comparisons; supports custom `replacements`. Code blocks, parentheses, and tables are each toggleable in **Settings**.
+- **Smart markdown cleaner:** Strips emojis, decorative glyphs, box drawing, LaTeX math (preserving currency like `$100`), fenced code blocks, text inside parentheses `(...)` / `（...）`, Markdown or tab-separated tables, and long file paths (`file:///.../daemon.py` → `daemon.py`); normalizes arrows/comparisons; supports custom regex `strip_patterns` and literal `replacements`. Code blocks, parentheses, and tables are each toggleable in **Settings**.
 - **Pluggable backends & auto-download models:** Supports Kokoro **FP32** (311 MB, best quality) and **INT8** (88 MB, faster load & ~38% lower RAM), switchable in **Settings → Kokoro Model** with one-click **Download & Load** (weights are never committed to Git).
 
 ## Install
@@ -61,6 +63,7 @@ On Windows, replace `./say` with `.\say.cmd`.
 | `idle_timeout_min` | `15` | Minutes of idle time before auto-sleep (`0` = never). |
 | `idle_action` | `"unload"` | `"unload"` (free model RAM) or `"shutdown"` (exit server). |
 | `replacements` | `{}` | Literal speech overrides, e.g. `{"TTS": "text to speech"}`. |
+| `strip_patterns` | `[]` | Custom regex patterns to remove before speaking, e.g. `["\\[\\d+\\]"]`. |
 | `port` | `8765` | Local HTTP/SSE daemon port (`127.0.0.1`). |
 
 ## Add a Custom TTS Backend
@@ -89,6 +92,9 @@ class MyBackend(TTSBackend):
 ```
 
 Then register `"my_engine": MyBackend()` in `kokoro_tts/backends/__init__.py` — the daemon, CLI, MCP server, and UI engine chips all pick it up automatically.
+
+## For AI Agents & Contributors
+See [`AGENTS.md`](AGENTS.md) for the complete architecture diagram, every module's responsibility, what the project can and cannot do, exact extension recipes (backends, cleaner rules, UI settings), invariants, and improvement roadmap.
 
 ## Troubleshooting & Uninstall
 - **Logs:** stored in your OS temp directory under `voice-reader/` (`daemon.log`, `hook.log`, `voicevox-engine.log`).

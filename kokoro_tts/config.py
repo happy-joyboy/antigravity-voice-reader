@@ -27,6 +27,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "show_mini_art": True,
     "show_compose_box": False,
     "replacements": {},
+    "strip_patterns": [],
 }
 
 
@@ -59,6 +60,8 @@ def migrate_config(raw: dict[str, Any]) -> dict[str, Any]:
 
     if isinstance(raw.get("replacements"), dict):
         cfg["replacements"] = {str(k): str(v) for k, v in raw["replacements"].items()}
+    if isinstance(raw.get("strip_patterns"), list):
+        cfg["strip_patterns"] = [str(p) for p in raw["strip_patterns"] if p]
     cfg["voices"] = voices
     return cfg
 
@@ -119,6 +122,8 @@ def apply_config_patch(cfg: dict[str, Any], patch: dict[str, Any], valid_backend
         out["show_compose_box"] = bool(patch["show_compose_box"])
     if "replacements" in patch and isinstance(patch["replacements"], dict):
         out["replacements"] = {str(k): str(v) for k, v in patch["replacements"].items()}
+    if "strip_patterns" in patch and isinstance(patch["strip_patterns"], list):
+        out["strip_patterns"] = [str(p) for p in patch["strip_patterns"] if p]
 
     out["voices"] = voices
     return out

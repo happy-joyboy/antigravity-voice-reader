@@ -133,3 +133,12 @@ def test_skip_tables():
     kept = clean_markdown(md, skip_tables=False)
     assert "311 MB" in kept
 
+
+def test_strip_patterns():
+    sample = "See result [1] at 12:34 and note [23] now."
+    out = clean_markdown(sample, strip_patterns=[r"\[\d+\]", r"\b\d{2}:\d{2}\b", r"[unclosed"])
+    assert "[1]" not in out
+    assert "[23]" not in out
+    assert "12:34" not in out
+    assert "See result at and note now." in out
+

@@ -49,6 +49,7 @@ def _run_repl(
     replacements: dict[str, str] | None = None,
     skip_parens: bool = True,
     skip_tables: bool = True,
+    strip_patterns: list[str] | None = None,
 ) -> int:
     player = BlockPlayer()
     blocks: list[str] = []
@@ -92,6 +93,7 @@ def _run_repl(
                     skip_parentheses=skip_parens,
                     skip_tables=skip_tables,
                     replacements=replacements,
+                    strip_patterns=strip_patterns,
                 )
                 _print_blocks(blocks)
                 continue
@@ -106,6 +108,7 @@ def _run_repl(
                 skip_parentheses=skip_parens,
                 skip_tables=skip_tables,
                 replacements=replacements,
+                strip_patterns=strip_patterns,
             )
             if blocks:
                 player.start(
@@ -177,6 +180,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     skip_parens = False if args.keep_parens else bool(cfg.get("skip_parentheses", True))
     skip_tables = False if args.keep_tables else bool(cfg.get("skip_tables", True))
+    strip_patterns = cfg.get("strip_patterns") or None
     if args.repl:
         return _run_repl(
             backend,
@@ -187,6 +191,7 @@ def main(argv: list[str] | None = None) -> int:
             cfg.get("replacements") or None,
             skip_parens=skip_parens,
             skip_tables=skip_tables,
+            strip_patterns=strip_patterns,
         )
 
     raw = _read_input_text(args)
@@ -199,6 +204,7 @@ def main(argv: list[str] | None = None) -> int:
         skip_parentheses=skip_parens,
         skip_tables=skip_tables,
         replacements=cfg.get("replacements") or None,
+        strip_patterns=strip_patterns,
     )
     if not blocks:
         print("No speakable text after cleaning.", file=sys.stderr)

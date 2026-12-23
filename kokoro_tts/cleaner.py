@@ -128,6 +128,7 @@ def clean_markdown(
     skip_tables: bool = True,
     humanize_identifiers: bool = True,
     replacements: dict[str, str] | None = None,
+    strip_patterns: list[str] | None = None,
 ) -> str:
     """Strip markdown, emojis, decorative glyphs, LaTeX, and long path prefixes."""
     if not text:
@@ -168,6 +169,15 @@ def clean_markdown(
 
     # Strip emojis & decorative glyphs (preserves Latin, accented, CJK/Japanese)
     text = _GLYPH_EMOJI_RE.sub(" ", text)
+
+    if strip_patterns:
+        for pat in strip_patterns:
+            if not pat:
+                continue
+            try:
+                text = re.sub(pat, " ", text)
+            except re.error:
+                continue
 
     if replacements:
         for src, dst in replacements.items():
@@ -241,6 +251,7 @@ def clean_and_split(
     max_block_chars: int = 320,
     humanize_identifiers: bool = True,
     replacements: dict[str, str] | None = None,
+    strip_patterns: list[str] | None = None,
 ) -> list[str]:
     """Clean markdown and split into natural readable blocks without truncation."""
     cleaned = clean_markdown(
@@ -250,6 +261,7 @@ def clean_and_split(
         skip_tables=skip_tables,
         humanize_identifiers=humanize_identifiers,
         replacements=replacements,
+        strip_patterns=strip_patterns,
     )
     if not cleaned:
         return []

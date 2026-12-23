@@ -56,6 +56,11 @@ def test_config_migration_and_patch():
     assert v_bad["kokoro_variant"] == "int8"
     assert migrate_config({"kokoro_variant": "int8"})["kokoro_variant"] == "int8"
 
+    migrated = migrate_config({"strip_patterns": [r"\[\d+\]", ""]})
+    assert migrated["strip_patterns"] == [r"\[\d+\]"]
+    patched = apply_config_patch(migrated, {"strip_patterns": [r"\b\d{2}:\d{2}\b"]})
+    assert patched["strip_patterns"] == [r"\b\d{2}:\d{2}\b"]
+
 
 def test_kokoro_variants_and_backend_status(tmp_path: Path):
     assert normalize_variant("INT8") == "int8"
