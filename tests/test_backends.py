@@ -62,6 +62,10 @@ def test_config_migration_and_patch():
     patched = apply_config_patch(migrated, {"strip_patterns": [r"\b\d{2}:\d{2}\b"]})
     assert patched["strip_patterns"] == [r"\b\d{2}:\d{2}\b"]
 
+    st_cfg = apply_config_patch(patched, {"supertonic_steps": 99, "supertonic_lang": "AR"})
+    assert st_cfg["supertonic_steps"] == 32
+    assert st_cfg["supertonic_lang"] == "ar"
+
 
 def test_kokoro_variants_and_backend_status(tmp_path: Path):
     assert normalize_variant("INT8") == "int8"
@@ -105,6 +109,12 @@ def test_supertonic_backend_lang_and_status(tmp_path: Path):
     assert bk.pick_lang("안녕하세요") == "ko"
     assert bk.pick_lang("Привет мир") == "ru"
     assert bk.pick_lang("Hello world") == "en"
+    assert st["steps"] == 8 and st["lang"] == "auto"
+    assert len(st["languages"]) >= 32
+    bk.set_params(steps=12, lang="fr")
+    assert bk.status()["steps"] == 12
+    assert bk.pick_lang("Hello world") == "fr"
+    assert bk.pick_lang("مرحبا", override="auto") == "ar"
 
 
 def test_dummy_backend_contract_and_wav_export(tmp_path: Path):

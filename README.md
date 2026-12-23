@@ -55,6 +55,8 @@ On Windows, replace `./say` with `.\say.cmd`.
 | `auto_read` | `false` | Auto-play new replies (when `false`, replies still load into blocks). |
 | `backend` | `"kokoro"` | Active TTS backend ID (`"kokoro"`, `"supertonic"`, `"voicevox"`, or custom). |
 | `kokoro_variant` | `"fp32"` | Kokoro ONNX precision (`"fp32"` 311 MB or `"int8"` 88 MB). |
+| `supertonic_steps` | `8` | Supertonic 3 quality steps (`4`–`16` in UI; `1`–`32` in config). |
+| `supertonic_lang` | `"auto"` | Supertonic 3 language override (`"auto"`, `"en"`, `"ar"`, `"fr"`, … 31 languages, or `"na"`). |
 | `voices` | `{"kokoro": "af_bella", "supertonic": "F1", "voicevox": "3"}` | Last selected voice ID per backend. |
 | `speed` | `1.0` | Playback speed (`0.5`–`2.0`). |
 | `pause_sec` | `0.18` | Silence gap between logical blocks. |

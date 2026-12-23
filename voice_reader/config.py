@@ -11,6 +11,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "auto_read": False,
     "backend": "kokoro",
     "kokoro_variant": "fp32",
+    "supertonic_steps": 8,
+    "supertonic_lang": "auto",
     "voices": {
         "kokoro": "af_bella",
         "supertonic": "F1",
@@ -58,6 +60,13 @@ def migrate_config(raw: dict[str, Any]) -> dict[str, Any]:
 
     if raw.get("kokoro_variant") in ("fp32", "int8"):
         cfg["kokoro_variant"] = str(raw["kokoro_variant"])
+    if raw.get("supertonic_steps") is not None:
+        try:
+            cfg["supertonic_steps"] = max(1, min(32, int(raw["supertonic_steps"])))
+        except (TypeError, ValueError):
+            pass
+    if raw.get("supertonic_lang"):
+        cfg["supertonic_lang"] = str(raw["supertonic_lang"]).strip().lower()
 
     if isinstance(raw.get("replacements"), dict):
         cfg["replacements"] = {str(k): str(v) for k, v in raw["replacements"].items()}
@@ -96,6 +105,10 @@ def apply_config_patch(cfg: dict[str, Any], patch: dict[str, Any], valid_backend
             out["backend"] = cand
     if "kokoro_variant" in patch and patch["kokoro_variant"] in ("fp32", "int8"):
         out["kokoro_variant"] = str(patch["kokoro_variant"])
+    if "supertonic_steps" in patch and patch["supertonic_steps"] is not None:
+        out["supertonic_steps"] = max(1, min(32, int(patch["supertonic_steps"])))
+    if "supertonic_lang" in patch and patch["supertonic_lang"]:
+        out["supertonic_lang"] = str(patch["supertonic_lang"]).strip().lower()
     if "voice" in patch and patch["voice"]:
         target = str(patch.get("backend") or out.get("backend", "kokoro"))
         voices[target] = str(patch["voice"])

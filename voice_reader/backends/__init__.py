@@ -16,7 +16,11 @@ def create_backends(app_dir: Path, cfg: dict[str, Any]) -> dict[str, TTSBackend]
     vv_url = str(cfg.get("voicevox_url", "http://127.0.0.1:50021"))
     return {
         "kokoro": KokoroBackend(app_dir / "models", variant=str(cfg.get("kokoro_variant", "fp32"))),
-        "supertonic": SupertonicBackend(app_dir),
+        "supertonic": SupertonicBackend(
+            app_dir,
+            steps=int(cfg.get("supertonic_steps", 8)),
+            lang=str(cfg.get("supertonic_lang", "auto")),
+        ),
         "voicevox": VoicevoxBackend(app_dir, base_url=vv_url),
     }
 

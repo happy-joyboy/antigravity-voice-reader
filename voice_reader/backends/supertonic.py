@@ -39,6 +39,43 @@ _REQUIRED_ONNX = (
     "vocoder.onnx",
 )
 
+SUPERTONIC_LANGUAGES: tuple[tuple[str, str], ...] = (
+    ("auto", "Auto-detect (script)"),
+    ("en", "English — en"),
+    ("ar", "Arabic — ar"),
+    ("ja", "Japanese — ja"),
+    ("ko", "Korean — ko"),
+    ("fr", "French — fr"),
+    ("es", "Spanish — es"),
+    ("de", "German — de"),
+    ("it", "Italian — it"),
+    ("pt", "Portuguese — pt"),
+    ("nl", "Dutch — nl"),
+    ("pl", "Polish — pl"),
+    ("tr", "Turkish — tr"),
+    ("ru", "Russian — ru"),
+    ("uk", "Ukrainian — uk"),
+    ("hi", "Hindi — hi"),
+    ("vi", "Vietnamese — vi"),
+    ("id", "Indonesian — id"),
+    ("sv", "Swedish — sv"),
+    ("da", "Danish — da"),
+    ("fi", "Finnish — fi"),
+    ("cs", "Czech — cs"),
+    ("sk", "Slovak — sk"),
+    ("ro", "Romanian — ro"),
+    ("hu", "Hungarian — hu"),
+    ("bg", "Bulgarian — bg"),
+    ("hr", "Croatian — hr"),
+    ("sl", "Slovenian — sl"),
+    ("el", "Greek — el"),
+    ("et", "Estonian — et"),
+    ("lt", "Lithuanian — lt"),
+    ("lv", "Latvian — lv"),
+    ("na", "Language-agnostic — na"),
+)
+VALID_SUPERTONIC_LANGS = {code for code, _ in SUPERTONIC_LANGUAGES}
+
 
 def default_supertonic_cache_dir() -> Path:
     return Path.home() / ".cache" / "supertonic3"
@@ -57,13 +94,27 @@ class SupertonicBackend(TTSBackend):
         app_dir: Path | None = None,
         cache_dir: Path | None = None,
         auto_download: bool = True,
+        steps: int = 8,
+        lang: str = "auto",
     ) -> None:
         self.app_dir = app_dir
         self.cache_dir = cache_dir if cache_dir is not None else default_supertonic_cache_dir()
         self.auto_download = auto_download
+        self._steps = max(1, min(32, int(steps)))
+        norm_lang = (lang or "auto").strip().lower()
+        self._lang = norm_lang if norm_lang in VALID_SUPERTONIC_LANGS else "auto"
         self._lock = threading.Lock()
         self._tts: Any = None
         self._style_cache: dict[str, Any] = {}
+
+    def set_params(self, steps: int | None = None, lang: str | None = None) -> None:
+        with self._lock:
+            if steps is not None:
+                self._steps = max(1, min(32, int(steps)))
+            if lang is not None:
+                norm_lang = lang.strip().lower()
+                if norm_lang in VALID_SUPERTONIC_LANGS:
+                    self._lang = norm_lang
 
     def is_available(self) -> bool:
         onnx_dir = self.cache_dir / "onnx"
@@ -120,7 +171,10 @@ class SupertonicBackend(TTSBackend):
                 out.append({"id": str(fp), "label": stem.replace("_", " ").title(), "group": "Custom Voices"})
         return out
 
-    def pick_lang(self, text: str) -> str:
+    def pick_lang(self, text: str, override: str | None = None) -> str:
+        ov = (override if override is not None else self._lang).strip().lower()
+        if ov and ov != "auto" and ov in VALID_SUPERTONIC_LANGS:
+            return ov
         if _ARABIC_RE.search(text):
             return "ar"
         if _KANA_RE.search(text):
@@ -161,6 +215,7 @@ class SupertonicBackend(TTSBackend):
             wav, _ = self._tts.synthesize(
                 text=text,
                 voice_style=style,
+                total_steps=self._steps,
                 speed=clamped_speed,
                 lang=lang,
             )
@@ -171,4 +226,7 @@ class SupertonicBackend(TTSBackend):
     def status(self) -> dict[str, Any]:
         st = super().status()
         st["canDownload"] = self.auto_download
+        st["steps"] = self._steps
+        st["lang"] = self._lang
+        st["languages"] = [{"id": code, "label": label} for code, label in SUPERTONIC_LANGUAGES]
         return st

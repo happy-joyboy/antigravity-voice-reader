@@ -71,7 +71,7 @@ CLI / REPL (voice_reader/cli.py via ./say or say.cmd)
 ### Currently Supported
 - **Local TTS:**
   - **Kokoro-82M ONNX** in **FP32** (311 MB) or **INT8** (88 MB, ~1.75× faster load, ~38% lower RSS delta), 54 voices across 9 languages + weighted voice blending (`af_heart:0.6+jf_alpha:0.4`).
-  - **Supertonic 3 ONNX** (~400 MB, downloaded on demand into `~/.cache/supertonic3` when first clicked/played), 31 languages including Arabic/English/Japanese/Korean, 10 built-in voices (`F1`–`F5`, `M1`–`M5`) + custom Voice Builder `.json` styles in `models/supertonic_voices/`.
+  - **Supertonic 3 ONNX** (~400 MB, downloaded on demand into `~/.cache/supertonic3` when first clicked/played), 31 languages including Arabic/English/Japanese/Korean, 10 built-in voices (`F1`–`F5`, `M1`–`M5`) + custom Voice Builder `.json` styles in `models/supertonic_voices/`, tunable **Quality Steps** (`supertonic_steps`) and **Language** override (`supertonic_lang`) in Settings.
 - **Optional external engine:** VOICEVOX Engine (auto-detected if binary exists in `voicevox_engine/` or `VOICEVOX_BIN` env var).
 - **Ordered 10-stage text cleaning:** Strips fenced code blocks, Markdown & TSV tables, LaTeX math (keeps currency like `$100`), links/images/URLs/HTML, `(...)` and `（...）` parentheticals (incl. nested), long Unix/Windows/`file://` paths, symbols/emojis/box-drawing, custom regex `strip_patterns`, and literal `replacements`.
 - **Playback & power:** Gapless streaming, sub-sentence micro-chunks, real Pause/Resume, block selection, WAV export, last-10 reply history, lazy model loading, idle auto-unload/shutdown.
