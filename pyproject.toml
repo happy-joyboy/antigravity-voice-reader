@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "voice-reader"
-version = "2.1.0"
+version = "2.3.0"
 description = "Cross-platform local Kokoro-82M + optional VOICEVOX read-aloud engine and Antigravity MCP App."
 readme = "README.md"
 requires-python = ">=3.10"

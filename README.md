@@ -13,14 +13,14 @@ Cross-platform (**Linux, macOS, Windows**) local read-aloud engine powered by **
 
 ### Linux / macOS
 ```bash
-git clone <your-repo-url> voice-reader
+git clone https://github.com/happy-joyboy/voice-reader.git voice-reader
 cd voice-reader
 ./install.sh
 ```
 
 ### Windows (PowerShell)
 ```powershell
-git clone <your-repo-url> voice-reader
+git clone https://github.com/happy-joyboy/voice-reader.git voice-reader
 cd voice-reader
 .\install.ps1
 ```
@@ -30,6 +30,7 @@ Pass `--kokoro-model int8` (or `both`) to `./install.sh` / `.\install.ps1` to in
 Open **Voice Reader** from Antigravity's **Side Pane `+` menu** or left sidebar.
 
 ## CLI Quick Commands
+On Windows, replace `./say` with `.\say.cmd`.
 ```bash
 ./say --demo                                        # 3-voice showcase (Bella, Heart, George)
 ./say --list                                        # All 54 Kokoro voices + blend presets

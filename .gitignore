@@ -20,6 +20,9 @@ voicevox_engine/
 ui-src/node_modules/
 ui-src/bundle.js
 
+# User runtime config (auto-created with defaults)
+config.json
+
 # OS / editor
 .DS_Store
 Thumbs.db
