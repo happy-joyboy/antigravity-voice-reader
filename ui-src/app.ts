@@ -40,9 +40,6 @@ type BackendInfo = {
   loadedVariant?: string | null;
   installedVariants?: string[];
   variants?: ModelVariantInfo[];
-  steps?: number;
-  lang?: string;
-  languages?: { id: string; label: string }[];
   settings?: ExtraSetting[];
   voices: VoiceOption[];
   voiceCount: number;
@@ -64,8 +61,6 @@ type State = {
     auto_read: boolean;
     backend: string;
     kokoro_variant?: 'fp32' | 'int8';
-    supertonic_steps?: number;
-    supertonic_lang?: string;
     voices: Record<string, string>;
     speed: number;
     skip_code_blocks: boolean;
@@ -252,7 +247,6 @@ let isDraggingExtra = new Set<string>();
 let extraPickers: Map<string, CustomPicker> = new Map();
 let isDraggingSpeed = false;
 let isDraggingPause = false;
-let isDraggingStSteps = false;
 let isCompact = false;
 let pasteOpen = false;
 let artTimer: number | null = null;
@@ -263,7 +257,6 @@ let fallbackTimer: number | null = null;
 let toastTimer: number | null = null;
 
 let voicePicker: CustomPicker;
-let stLangPicker: CustomPicker;
 let historyPicker: CustomPicker;
 let idleMinPicker: CustomPicker;
 let idleActPicker: CustomPicker;
@@ -453,10 +446,6 @@ function renderBackends(backends: BackendInfo[], activeId: string) {
       btn.hidden = true;
     }
   }
-}
-
-function formatStSteps(n: number): string {
-  return n <= 6 ? `${n} · Fast` : n <= 9 ? `${n} · Balanced` : `${n} · High`;
 }
 
 function renderKokoroVariants(bk: BackendInfo | undefined, activeVariant: string) {
@@ -741,23 +730,6 @@ function render(next: State | null | undefined) {
 
   renderBackends(next.backends || [], bk?.id || cfg.backend);
   renderKokoroVariants(bk, bk?.variant || cfg.kokoro_variant || 'fp32');
-  const stField = $('supertonic-params-field');
-  if (bk?.id === 'supertonic') {
-    stField.hidden = false;
-    const stepsEl = $('slider-st-steps') as HTMLInputElement;
-    const stepsVal = Number(bk.steps ?? cfg.supertonic_steps ?? 8);
-    if (!isDraggingStSteps) {
-      stepsEl.value = String(stepsVal);
-      $('val-st-steps').textContent = formatStSteps(stepsVal);
-    }
-    stLangPicker.setOptions(
-      (bk.languages || []).map((l) => ({ value: l.id, label: l.label })),
-      bk.lang || cfg.supertonic_lang || 'auto',
-      'Auto-detect (script)',
-    );
-  } else {
-    stField.hidden = true;
-  }
   renderExtraSettings(bk);
   $('voice-select-label').textContent = bk ? `${bk.name} Voice (${bk.voiceCount})` : 'Voice';
   voicePicker.setOptions(
@@ -873,11 +845,6 @@ function wireUI() {
     placeholder: 'Select a voice…',
     onPick: (voice) => { void runTool('update_config', { backend: state?.config.backend, voice }, `Voice: ${voice}`); },
   });
-  stLangPicker = new CustomPicker('picker-st-lang', {
-    searchable: true,
-    placeholder: 'Auto-detect (script)',
-    onPick: (supertonic_lang) => { void runTool('update_config', { supertonic_lang }, `Language: ${supertonic_lang}`); },
-  });
   historyPicker = new CustomPicker('picker-history', {
     placeholder: 'No replies yet',
     onPick: (entry_id) => { if (entry_id) void runTool('select_history', { entry_id }, 'Loaded reply'); },
@@ -937,16 +904,6 @@ function wireUI() {
   pauseEl.addEventListener('pointerup', () => (isDraggingPause = false));
   pauseEl.addEventListener('input', () => { $('val-pause').textContent = `${Number(pauseEl.value).toFixed(2)}s`; });
   pauseEl.addEventListener('change', () => { isDraggingPause = false; void runTool('update_config', { pause_sec: Number(pauseEl.value) }, `Pause ${Number(pauseEl.value).toFixed(2)}s`); });
-
-  const stStepsEl = $('slider-st-steps') as HTMLInputElement;
-  stStepsEl.addEventListener('pointerdown', () => (isDraggingStSteps = true));
-  stStepsEl.addEventListener('pointerup', () => (isDraggingStSteps = false));
-  stStepsEl.addEventListener('input', () => { $('val-st-steps').textContent = formatStSteps(Number(stStepsEl.value)); });
-  stStepsEl.addEventListener('change', () => {
-    isDraggingStSteps = false;
-    const v = Number(stStepsEl.value);
-    void runTool('update_config', { supertonic_steps: v }, `Quality steps: ${v}`);
-  });
 
   $('chk-skip-code').addEventListener('change', (e) => {
     const v = (e.target as HTMLInputElement).checked;

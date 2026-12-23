@@ -157,8 +157,6 @@ def update_config(
     auto_read: bool | None = None,
     backend: str | None = None,
     kokoro_variant: str | None = None,
-    supertonic_steps: int | None = None,
-    supertonic_lang: str | None = None,
     voice: str | None = None,
     speed: float | None = None,
     skip_code_blocks: bool | None = None,

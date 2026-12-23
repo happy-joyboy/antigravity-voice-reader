@@ -1,6 +1,6 @@
 # Voice Reader
 
-Cross-platform (**Linux, macOS, Windows**) local read-aloud engine powered by **Kokoro-82M** (54 voices + voice blending), **Supertonic 3 ONNX** (31 languages incl. Arabic), and optional **VOICEVOX**, wired into **Antigravity** via a theme-synced MCP App side pane and sidebar.
+Cross-platform (**Linux, macOS, Windows**) local read-aloud engine powered by **Kokoro-82M** (54 voices + voice blending), optional **VOICEVOX**, and zero-edit drop-in **custom backends**, wired into **Antigravity** via a theme-synced MCP App side pane and sidebar.
 
 > **Using an AI coding agent?** Point it to [`AGENTS.md`](AGENTS.md) for the complete file map, backend contract, invariants, extension recipes, limitations, and verification commands.
 
@@ -11,8 +11,8 @@ Cross-platform (**Linux, macOS, Windows**) local read-aloud engine powered by **
 - **Smart markdown cleaner:** Strips emojis, decorative glyphs, box drawing, LaTeX math (preserving currency like `$100`), fenced code blocks, text inside parentheses `(...)` / `（...）`, Markdown or tab-separated tables, and long file paths (`file:///.../daemon.py` → `daemon.py`); normalizes arrows/comparisons; supports custom regex `strip_patterns` and literal `replacements`. Code blocks, parentheses, and tables are each toggleable in **Settings**.
 - **Pluggable backends & auto-download models:**
   - **Kokoro-82M** (`FP32` 311 MB or `INT8` 88 MB, 54 voices across 9 languages + blending), switchable in **Settings → Kokoro Model**.
-  - **Supertonic 3 ONNX** (~400 MB, 31 languages incl. Arabic/English/Japanese/Korean, 10 built-in voices + custom Voice Builder `.json` styles), **downloaded on demand** the first time you click **Download & Load** or press **Play**.
   - **VOICEVOX** (optional external HTTP server on port `50021`).
+  - **Custom drop-in backends:** drop any `.py` file into `custom_backends/` — zero core edits needed.
 
 ## Install
 
@@ -53,11 +53,9 @@ On Windows, replace `./say` with `.\say.cmd`.
 | Key | Default | Description |
 | --- | --- | --- |
 | `auto_read` | `false` | Auto-play new replies (when `false`, replies still load into blocks). |
-| `backend` | `"kokoro"` | Active TTS backend ID (`"kokoro"`, `"supertonic"`, `"voicevox"`, or custom). |
+| `backend` | `"kokoro"` | Active TTS backend ID (`"kokoro"`, `"voicevox"`, or custom). |
 | `kokoro_variant` | `"fp32"` | Kokoro ONNX precision (`"fp32"` 311 MB or `"int8"` 88 MB). |
-| `supertonic_steps` | `8` | Supertonic 3 quality steps (`4`–`16` in UI; `1`–`32` in config). |
-| `supertonic_lang` | `"auto"` | Supertonic 3 language override (`"auto"`, `"en"`, `"ar"`, `"fr"`, … 31 languages, or `"na"`). |
-| `voices` | `{"kokoro": "af_bella", "supertonic": "F1", "voicevox": "3"}` | Last selected voice ID per backend. |
+| `voices` | `{"kokoro": "af_bella", "voicevox": "3"}` | Last selected voice ID per backend. |
 | `speed` | `1.0` | Playback speed (`0.5`–`2.0`). |
 | `pause_sec` | `0.18` | Silence gap between logical blocks. |
 | `skip_code_blocks` | `true` | Skip fenced markdown code blocks. |
@@ -94,5 +92,4 @@ cd ui-src && npm run build   # rebuilds plugin/ui/app.html
 ## Licenses & Attribution
 - **Voice Reader:** MIT License.
 - **Kokoro-82M (`kokoro-onnx`):** Apache-2.0.
-- **Supertonic 3 (`supertonic`):** MIT SDK / OpenRAIL-M weights (downloaded on demand into `~/.cache/supertonic3`).
 - **VOICEVOX (optional, not bundled):** Separate character-by-character attribution terms apply — follow each character's official VOICEVOX license when distributing generated audio.

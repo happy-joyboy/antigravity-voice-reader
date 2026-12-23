@@ -1,7 +1,7 @@
 {
   "name": "voice-reader",
   "displayName": "Voice Reader",
-  "description": "Local read-aloud for Antigravity (Kokoro-82M, Supertonic 3 across 31 languages, optional VOICEVOX) with theme-synced side pane, pause/resume, history, lazy loading, and idle auto-sleep.",
+  "description": "Local read-aloud for Antigravity (Kokoro-82M, optional VOICEVOX, drop-in custom backends) with theme-synced side pane, pause/resume, history, lazy loading, and idle auto-sleep.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Open Voice Reader panel",

@@ -139,14 +139,10 @@ class VoiceDaemon:
         self._touch()
         with self._lock:
             prev_variant = self.cfg.get("kokoro_variant", "fp32")
-            prev_st_steps = self.cfg.get("supertonic_steps", 8)
-            prev_st_lang = self.cfg.get("supertonic_lang", "auto")
             self.cfg = apply_config_patch(self.cfg, patch, valid_backends=set(self.backends))
             save_config(CONFIG_PATH, self.cfg)
             self.last_error = None
             new_variant = self.cfg.get("kokoro_variant", "fp32")
-            new_st_steps = self.cfg.get("supertonic_steps", 8)
-            new_st_lang = self.cfg.get("supertonic_lang", "auto")
             active_backend = self.cfg.get("backend")
         if new_variant != prev_variant:
             if self.player.is_playing and active_backend == "kokoro":
@@ -154,10 +150,6 @@ class VoiceDaemon:
             kk = self.backends.get("kokoro")
             if kk is not None and hasattr(kk, "set_variant"):
                 kk.set_variant(str(new_variant))
-        if new_st_steps != prev_st_steps or new_st_lang != prev_st_lang:
-            st_bk = self.backends.get("supertonic")
-            if st_bk is not None and hasattr(st_bk, "set_params"):
-                st_bk.set_params(steps=int(new_st_steps), lang=str(new_st_lang))
         if isinstance(patch.get("backend_options"), dict):
             all_opts = self.cfg.get("backend_options") or {}
             for bid in patch["backend_options"]:
