@@ -180,6 +180,7 @@
 
   /* Mini ASCII / Graffiti Stage */
   .mini-stage {
+    position: relative; cursor: pointer;
     display: none; flex: 1; min-height: 120px;
     flex-direction: column; align-items: center; justify-content: center; gap: 10px;
     padding: 14px 10px; border-radius: 12px;
@@ -187,6 +188,13 @@
     background: var(--color-background-secondary, rgba(128,128,128,0.05));
     overflow: hidden; text-align: center;
   }
+  .mini-style-badge {
+    position: absolute; top: 8px; right: 10px;
+    font-size: 10px; font-weight: 600; letter-spacing: 0.2px;
+    color: var(--color-text-tertiary, #777);
+    opacity: 0.78; user-select: none;
+  }
+  .mini-stage:hover .mini-style-badge { opacity: 1; color: var(--color-text-primary, #1f1f1f); }
   body.compact .mini-stage:not([hidden]) { display: flex; }
   .mini-art, .mini-wave { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; line-height: 1.15; user-select: none; }
   .mini-art { font-size: 11px; font-weight: 700; letter-spacing: 0.4px; color: var(--color-text-primary, #1f1f1f); }
@@ -312,6 +320,11 @@
         <input id="chk-mini-art" type="checkbox" checked />
       </label>
 
+      <div id="mini-style-field" class="field">
+        <span>Mini art style</span>
+        <div id="picker-mini-style"></div>
+      </div>
+
       <hr class="divider" />
       <span class="section-lbl">Models &amp; Power</span>
       <div id="power-list" class="pwr-list"></div>
@@ -332,7 +345,8 @@
       </div>
     </section>
 
-    <section id="mini-stage" class="mini-stage" hidden>
+    <section id="mini-stage" class="mini-stage" title="Click to cycle ASCII art style" hidden>
+      <span id="mini-style-badge" class="mini-style-badge">On Air ↻</span>
       <pre id="mini-art" class="mini-art"></pre>
       <pre id="mini-wave" class="mini-wave"></pre>
       <div id="mini-caption" class="mini-caption"></div>

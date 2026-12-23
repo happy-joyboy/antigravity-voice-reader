@@ -62,6 +62,7 @@ On Windows, replace `./say` with `.\say.cmd`.
 | `skip_parentheses` | `true` | Skip text inside `(...)` and `（...）`. |
 | `skip_tables` | `true` | Skip Markdown pipe tables and tab-separated tables. |
 | `show_mini_art` | `true` | Show the live ASCII/graffiti visualizer in Mini mode. |
+| `mini_art_style` | `"graffiti"` | Mini visualizer style: `"graffiti"`, `"cassette"`, `"vinyl"`, `"cat"`, or `"wave"`. |
 | `show_compose_box` | `false` | Keep the custom text box always visible (otherwise use `+ Paste`). |
 | `idle_timeout_min` | `15` | Minutes of idle time before auto-sleep (`0` = never). |
 | `idle_action` | `"unload"` | `"unload"` (free model RAM) or `"shutdown"` (exit server). |

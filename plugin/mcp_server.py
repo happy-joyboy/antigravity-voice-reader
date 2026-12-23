@@ -166,6 +166,7 @@ def update_config(
     idle_timeout_min: int | None = None,
     idle_action: str | None = None,
     show_mini_art: bool | None = None,
+    mini_art_style: str | None = None,
     show_compose_box: bool | None = None,
     backend_options: dict[str, dict[str, Any]] | None = None,
 ) -> types.CallToolResult:

@@ -7,6 +7,8 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+MINI_ART_STYLES = ("graffiti", "cassette", "vinyl", "cat", "wave")
+
 DEFAULT_CONFIG: dict[str, Any] = {
     "auto_read": False,
     "backend": "kokoro",
@@ -25,6 +27,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "idle_timeout_min": 15,
     "idle_action": "unload",
     "show_mini_art": True,
+    "mini_art_style": "graffiti",
     "show_compose_box": False,
     "replacements": {},
     "strip_patterns": [],
@@ -59,6 +62,8 @@ def migrate_config(raw: dict[str, Any]) -> dict[str, Any]:
     if raw.get("kokoro_variant") in ("fp32", "int8"):
         cfg["kokoro_variant"] = str(raw["kokoro_variant"])
 
+    if raw.get("mini_art_style") in MINI_ART_STYLES:
+        cfg["mini_art_style"] = str(raw["mini_art_style"])
     if isinstance(raw.get("replacements"), dict):
         cfg["replacements"] = {str(k): str(v) for k, v in raw["replacements"].items()}
     if isinstance(raw.get("strip_patterns"), list):
@@ -123,6 +128,8 @@ def apply_config_patch(cfg: dict[str, Any], patch: dict[str, Any], valid_backend
         out["idle_action"] = str(patch["idle_action"])
     if "show_mini_art" in patch and patch["show_mini_art"] is not None:
         out["show_mini_art"] = bool(patch["show_mini_art"])
+    if "mini_art_style" in patch and patch["mini_art_style"] in MINI_ART_STYLES:
+        out["mini_art_style"] = str(patch["mini_art_style"])
     if "show_compose_box" in patch and patch["show_compose_box"] is not None:
         out["show_compose_box"] = bool(patch["show_compose_box"])
     if "replacements" in patch and isinstance(patch["replacements"], dict):

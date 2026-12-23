@@ -71,6 +71,7 @@ type State = {
     idle_timeout_min: number;
     idle_action: 'unload' | 'shutdown';
     show_mini_art: boolean;
+    mini_art_style?: string;
     show_compose_box: boolean;
   };
   backends: BackendInfo[];
@@ -260,6 +261,7 @@ let voicePicker: CustomPicker;
 let historyPicker: CustomPicker;
 let idleMinPicker: CustomPicker;
 let idleActPicker: CustomPicker;
+let miniStylePicker: CustomPicker;
 
 function setError(msg: string | null) {
   $('error-text').textContent = msg || '';
@@ -274,18 +276,46 @@ function toast(msg: string, isErr = false) {
   toastTimer = window.setTimeout(() => { el.className = 'toast'; }, 2200);
 }
 
-/* ---------- Mini ASCII / Graffiti Visualizer ---------- */
+/* ---------- Mini ASCII / Graffiti Visualizers (5 selectable styles) ---------- */
+const MINI_STYLES: { id: string; label: string }[] = [
+  { id: 'graffiti', label: 'On Air' },
+  { id: 'cassette', label: 'Cassette' },
+  { id: 'vinyl', label: 'Vinyl' },
+  { id: 'cat', label: 'Vibe Cat' },
+  { id: 'wave', label: 'Wave' },
+];
 const GRAFFITI_PLAYING = ['█░█ █▀█ █ █▀▀ █▀▀', '▀▄▀ █▄█ █ █▄▄ ██▄', '   ON  AIR  //'].join('\n');
 const GRAFFITI_IDLE = ['╔═╗ ╔═╗ ╦ ╔═╗ ╔═╗', '║ ║ ║ ║ ║ ║   ║╣ ', ' ▀  ╚═╝ ╩ ╚═╝ ╚═╝'].join('\n');
 const GRAFFITI_PAUSED = ['┌───────────────┐', '│ [◉] ═════ [◉] │', '│   P A U S E   │', '└───────────────┘'].join('\n');
 const GRAFFITI_SLEEP = ['                 ', '  ( - _ - ) zZz  ', '   SERVER  OFF   ', '                 '].join('\n');
 const BARS = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+const REELS = ['◐', '◓', '◑', '◒'];
+const WAVE_CHARS = [' ', '·', '~', '∿', '≈'];
+
+function currentMiniStyle(): string {
+  const id = state?.config?.mini_art_style || 'graffiti';
+  return MINI_STYLES.some((s) => s.id === id) ? id : 'graffiti';
+}
+
+function buildEq(tick: number): string {
+  let eq = '';
+  for (let i = 0; i < 18; i++) {
+    const v = Math.abs(Math.sin(tick * 0.42 + i * 0.65)) * 0.72 + Math.abs(Math.cos(tick * 0.27 - i * 0.4)) * 0.28;
+    eq += BARS[Math.min(BARS.length - 1, Math.floor(v * BARS.length))];
+  }
+  return eq;
+}
 
 function drawMiniFrame() {
   const stage = $('mini-stage');
+  const badge = $('mini-style-badge');
   const art = $('mini-art');
   const wave = $('mini-wave');
   const cap = $('mini-caption');
+  const styleId = currentMiniStyle();
+  const styleMeta = MINI_STYLES.find((s) => s.id === styleId) || MINI_STYLES[0];
+  badge.textContent = `${styleMeta.label} ↻`;
+
   const online = state?.daemonOnline !== false;
   const playing = Boolean(state?.isPlaying);
   const paused = Boolean(state?.isPaused);
@@ -293,39 +323,103 @@ function drawMiniFrame() {
   stage.classList.toggle('playing', playing);
   stage.classList.toggle('paused', paused);
 
-  if (!online) {
-    art.textContent = GRAFFITI_SLEEP;
-    wave.textContent = '·  ·  ·  ·  ·  ·';
-    cap.textContent = 'Press Play or Start Server to wake';
-    return;
-  }
-  if (paused) {
-    art.textContent = GRAFFITI_PAUSED;
-    wave.textContent = '▂▃▂▁▃▄▂▁▂▄▃▁▂▃▂';
-    const idx = state?.pausedIndex ?? -1;
-    cap.textContent = idx >= 0 && state?.blocks[idx] ? state.blocks[idx] : 'Paused';
-    return;
-  }
   if (playing) {
-    art.textContent = GRAFFITI_PLAYING;
-    let eq = '';
-    for (let i = 0; i < 18; i++) {
-      const v = Math.abs(Math.sin(artTick * 0.42 + i * 0.65)) * 0.72 + Math.abs(Math.cos(artTick * 0.27 - i * 0.4)) * 0.28;
-      eq += BARS[Math.min(BARS.length - 1, Math.floor(v * BARS.length))];
-    }
-    const pL = artTick % 4 === 0 ? '‹‹ ' : artTick % 4 === 1 ? '‹  ' : artTick % 4 === 2 ? '   ' : '  ‹';
-    const pR = artTick % 4 === 0 ? ' ››' : artTick % 4 === 1 ? '  ›' : artTick % 4 === 2 ? '   ' : '›  ';
-    wave.textContent = `${pL}${eq}${pR}`;
     const idx = state?.currentIndex ?? -1;
     cap.textContent = idx >= 0 && state?.blocks[idx] ? state.blocks[idx] : 'Speaking…';
-    artTick++;
-    return;
+  } else if (paused) {
+    const idx = state?.pausedIndex ?? -1;
+    cap.textContent = idx >= 0 && state?.blocks[idx] ? state.blocks[idx] : 'Paused';
+  } else if (!online) {
+    cap.textContent = 'Press Play or Start Server to wake';
+  } else {
+    const bk = state ? activeBackend(state) : undefined;
+    cap.textContent = bk ? `${bk.name} · Ready` : 'Ready';
   }
-  art.textContent = GRAFFITI_IDLE;
-  const phase = artTick % 12;
-  wave.textContent = Array.from({ length: 18 }, (_, i) => ((i + phase) % 6 === 0 ? '∼' : (i + phase) % 3 === 0 ? '·' : ' ')).join('');
-  const bk = state ? activeBackend(state) : undefined;
-  cap.textContent = bk ? `${bk.name} · Ready` : 'Ready';
+
+  if (styleId === 'cassette') {
+    const spin = playing ? REELS[artTick % 4] : paused ? '▪' : '○';
+    const bar = playing
+      ? Array.from({ length: 11 }, (_, i) => (i === (artTick % 11) ? '●' : '─')).join('')
+      : paused ? '──── ║ ────' : '───────────';
+    art.textContent = [
+      '┌─────────────────┐',
+      `│  (${spin}) ═══ (${spin})  │`,
+      '│  ┌───────────┐  │',
+      `│  │${bar}│  │`,
+      '└──┴───────────┴──┘',
+    ].join('\n');
+    wave.textContent = !online ? '  TAPE  EJECTED  ' : playing ? `◄◄ ${buildEq(artTick).slice(0, 12)} ►►` : paused ? '    ║  PAUSED    ' : '    ●  STANDBY   ';
+  } else if (styleId === 'vinyl') {
+    const arm = playing ? '╱' : '│';
+    const sp = playing ? ['─', '╲', '│', '╱'][artTick % 4] : '·';
+    const ring = playing ? ['◌', '◎'][artTick % 2] : '◎';
+    art.textContent = [
+      `   .───────.   ${arm}`,
+      `  ╱  ${ring} ${sp} ${ring}  ╲  ${playing ? '•' : ' '}`,
+      ` │  (${playing ? REELS[artTick % 4] : '●'})   │ ╯`,
+      `  ╲  ${ring} ${sp} ${ring}  ╱   `,
+      '   `───────´    ',
+    ].join('\n');
+    wave.textContent = !online ? '·  TURNTABLE OFF ·' : playing ? `33 RPM  ${buildEq(artTick).slice(0, 10)}` : paused ? '33 RPM  [PAUSED]' : '33 RPM  · READY';
+  } else if (styleId === 'cat') {
+    if (!online) {
+      art.textContent = ['  ╭─╮     ╭─╮  ', ' ( - . - ) zZz ', '  ╰─┴─────┴─╯  '].join('\n');
+      wave.textContent = '   ·  napping  ·';
+    } else if (playing) {
+      const bob = artTick % 2 === 0;
+      const n1 = bob ? '♪' : '♫';
+      const n2 = bob ? '♫' : '♪';
+      art.textContent = [
+        `${n1} ╭─╮     ╭─╮ ${n2}`,
+        bob ? '🎧( ^ ‿ ^ )🎧' : '🎧( • ‿ • )🎧',
+        '   ╰─┬───┬─╯   ',
+      ].join('\n');
+      wave.textContent = buildEq(artTick);
+    } else if (paused) {
+      art.textContent = ['  ╭─╮     ╭─╮  ', '🎧( - ω - )🎧', '  ╰─┴─────┴─╯  '].join('\n');
+      wave.textContent = '   ·  paused  ·';
+    } else {
+      const blink = artTick % 8 === 0;
+      art.textContent = [
+        '  ╭─╮     ╭─╮  ',
+        blink ? ' ( - ‿ - )    ' : ' ( • ‿ • )    ',
+        '  ╰─┴─────┴─╯  ',
+      ].join('\n');
+      wave.textContent = '  ~  vibing  ~';
+    }
+  } else if (styleId === 'wave') {
+    const rows = [0, 1, 2].map((r) =>
+      Array.from({ length: 19 }, (_, x) => {
+        if (!online) return r === 1 ? '·' : ' ';
+        const amp = playing ? 1.0 : paused ? 0.35 : 0.45;
+        const speed = playing ? 0.55 : 0.22;
+        const y = Math.sin(x * 0.55 - artTick * speed) * amp;
+        const dist = Math.abs(y - (1 - r) * 0.85);
+        if (dist < 0.28) return playing ? WAVE_CHARS[3] : WAVE_CHARS[2];
+        if (dist < 0.55) return WAVE_CHARS[1];
+        return ' ';
+      }).join(''),
+    );
+    art.textContent = rows.join('\n');
+    wave.textContent = !online ? '  NO SIGNAL  ' : playing ? buildEq(artTick) : paused ? '─── ‖ PAUSED ‖ ───' : '· · ·  IDLE  · · ·';
+  } else {
+    if (!online) {
+      art.textContent = GRAFFITI_SLEEP;
+      wave.textContent = '·  ·  ·  ·  ·  ·';
+    } else if (paused) {
+      art.textContent = GRAFFITI_PAUSED;
+      wave.textContent = '▂▃▂▁▃▄▂▁▂▄▃▁▂▃▂';
+    } else if (playing) {
+      art.textContent = GRAFFITI_PLAYING;
+      const pL = artTick % 4 === 0 ? '‹‹ ' : artTick % 4 === 1 ? '‹  ' : artTick % 4 === 2 ? '   ' : '  ‹';
+      const pR = artTick % 4 === 0 ? ' ››' : artTick % 4 === 1 ? '  ›' : artTick % 4 === 2 ? '   ' : '›  ';
+      wave.textContent = `${pL}${buildEq(artTick)}${pR}`;
+    } else {
+      art.textContent = GRAFFITI_IDLE;
+      const phase = artTick % 12;
+      wave.textContent = Array.from({ length: 18 }, (_, i) => ((i + phase) % 6 === 0 ? '∼' : (i + phase) % 3 === 0 ? '·' : ' ')).join('');
+    }
+  }
   artTick++;
 }
 
@@ -780,6 +874,11 @@ function render(next: State | null | undefined) {
   ($('chk-skip-tables') as HTMLInputElement).checked = cfg.skip_tables !== false;
   ($('chk-compose-box') as HTMLInputElement).checked = Boolean(cfg.show_compose_box);
   ($('chk-mini-art') as HTMLInputElement).checked = cfg.show_mini_art !== false;
+  $('mini-style-field').hidden = cfg.show_mini_art === false;
+  miniStylePicker.setOptions(
+    MINI_STYLES.map((s) => ({ value: s.id, label: s.label })),
+    currentMiniStyle(),
+  );
 
   const playBtn = $('btn-play-pause') as HTMLButtonElement;
   if (next.isPlaying) { playBtn.textContent = 'Pause'; playBtn.dataset.mode = 'pause'; }
@@ -856,6 +955,23 @@ function wireUI() {
   idleActPicker = new CustomPicker('picker-idle-action', {
     placeholder: 'Unload models',
     onPick: (idle_action) => { void runTool('update_config', { idle_action }, idle_action === 'shutdown' ? 'Shut down on idle' : 'Unload on idle'); },
+  });
+  miniStylePicker = new CustomPicker('picker-mini-style', {
+    placeholder: 'On Air',
+    onPick: (mini_art_style) => {
+      if (state) state.config.mini_art_style = mini_art_style;
+      drawMiniFrame();
+      const meta = MINI_STYLES.find((s) => s.id === mini_art_style);
+      void runTool('update_config', { mini_art_style }, `Art: ${meta?.label || mini_art_style}`);
+    },
+  });
+  $('mini-stage').addEventListener('click', () => {
+    const cur = currentMiniStyle();
+    const idx = MINI_STYLES.findIndex((s) => s.id === cur);
+    const next = MINI_STYLES[(idx + 1) % MINI_STYLES.length];
+    if (state) state.config.mini_art_style = next.id;
+    drawMiniFrame();
+    void runTool('update_config', { mini_art_style: next.id }, `Art: ${next.label}`);
   });
 
   $('btn-auto').addEventListener('click', () => {

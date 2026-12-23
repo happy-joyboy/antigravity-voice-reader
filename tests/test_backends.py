@@ -61,6 +61,11 @@ def test_config_migration_and_patch():
     patched = apply_config_patch(migrated, {"strip_patterns": [r"\b\d{2}:\d{2}\b"]})
     assert patched["strip_patterns"] == [r"\b\d{2}:\d{2}\b"]
 
+    art_cfg = apply_config_patch(patched, {"mini_art_style": "cassette"})
+    assert art_cfg["mini_art_style"] == "cassette"
+    art_bad = apply_config_patch(art_cfg, {"mini_art_style": "unknown"})
+    assert art_bad["mini_art_style"] == "cassette"
+
 
 def test_kokoro_variants_and_backend_status(tmp_path: Path):
     assert normalize_variant("INT8") == "int8"
