@@ -67,6 +67,17 @@ class TTSBackend(ABC):
     def synthesize(self, text: str, voice: str, speed: float = 1.0) -> np.ndarray:
         """Synthesize text into declicked 24 kHz mono float32 PCM."""
 
+    def extra_settings(self) -> list[dict[str, Any]]:
+        """Optional declarative settings schema rendered automatically by the UI.
+
+        Supported field types: 'slider', 'select', 'chips', 'toggle', 'text'.
+        Values persist under config['backend_options'][self.id].
+        """
+        return []
+
+    def apply_options(self, options: dict[str, Any]) -> None:
+        """Apply persisted or live options from config['backend_options'][self.id]."""
+
     def status(self) -> dict[str, Any]:
         loaded = self.is_loaded()
         voices = self.list_voices()
@@ -79,4 +90,5 @@ class TTSBackend(ABC):
             "unloadLabel": self.unload_label,
             "voices": voices,
             "voiceCount": len(voices),
+            "settings": self.extra_settings(),
         }

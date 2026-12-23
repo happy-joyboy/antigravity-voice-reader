@@ -165,6 +165,13 @@
     resize: vertical; min-height: 58px; max-height: 180px; line-height: 1.4;
   }
   input[type="range"] { width: 100%; accent-color: var(--color-text-primary, #1f1f1f); }
+  .text-input {
+    width: 100%; padding: 6px 10px; border-radius: 8px;
+    border: 1px solid var(--color-border-secondary, rgba(128,128,128,0.22));
+    background: var(--color-background-primary, #ffffff);
+    color: var(--color-text-primary, #1f1f1f);
+    font-family: inherit; font-size: 12px;
+  }
   .toggle { display: flex; align-items: center; justify-content: space-between; font-size: 12px; cursor: pointer; user-select: none; }
   .toggle input { width: 14px; height: 14px; accent-color: var(--color-text-primary, #1f1f1f); }
   .hint { font-size: 11px; color: var(--color-text-tertiary, #777); }
@@ -273,6 +280,8 @@
         </div>
         <div class="hint">* Want more voices? Drop Voice Builder <code>.json</code> files into <code>models/supertonic_voices/</code>, or ask your AI agent to download &amp; add more voices or engines.</div>
       </div>
+
+      <div id="backend-extra-settings" class="field" hidden></div>
 
       <label class="field">
         <span class="field-head"><span>Speed</span><span id="val-speed">1.00x</span></span>

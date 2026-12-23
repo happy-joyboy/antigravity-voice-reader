@@ -72,31 +72,7 @@ On Windows, replace `./say` with `.\say.cmd`.
 | `port` | `8765` | Local HTTP/SSE daemon port (`127.0.0.1`). |
 
 ## Add a Custom TTS Backend
-Create one file implementing `TTSBackend` (e.g. `voice_reader/backends/my_engine.py`):
-
-```python
-import numpy as np
-from .base import TTSBackend, declick
-
-class MyBackend(TTSBackend):
-    id = "my_engine"
-    name = "My Engine"
-
-    def is_available(self) -> bool: return True
-    def is_loaded(self) -> bool: return self._ready
-    def load(self) -> tuple[bool, str | None]:
-        self._ready = True
-        return True, None
-    def unload(self) -> None:
-        self._ready = False
-    def list_voices(self) -> list[dict[str, str]]:
-        return [{"id": "default", "label": "Default Voice", "group": "My Engine"}]
-    def synthesize(self, text: str, voice: str, speed: float = 1.0) -> np.ndarray:
-        pcm = ...  # 24 kHz mono float32 numpy array
-        return declick(pcm)
-```
-
-Then register `"my_engine": MyBackend()` in `voice_reader/backends/__init__.py` — the daemon, CLI, MCP server, and UI engine chips all pick it up automatically.
+Drop one `.py` file into `custom_backends/` (see [`custom_backends/README.md`](custom_backends/README.md)) implementing `TTSBackend`. Voice Reader auto-discovers it on startup, adds its engine chip & voice picker, and automatically renders any `extra_settings()` (`slider`, `select`, `chips`, `toggle`, `text`) — **no edits to core files or UI rebuild needed**.
 
 ## For AI Agents & Contributors
 See [`AGENTS.md`](AGENTS.md) for the complete architecture diagram, every module's responsibility, what the project can and cannot do, exact extension recipes (backends, cleaner rules, UI settings), invariants, and improvement roadmap.

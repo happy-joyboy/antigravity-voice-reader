@@ -14,6 +14,20 @@ type ModelVariantInfo = {
   installed: boolean;
 };
 
+type ExtraSetting = {
+  key: string;
+  label: string;
+  type: 'slider' | 'select' | 'chips' | 'toggle' | 'text';
+  value?: unknown;
+  hint?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  options?: { value: string; label: string; group?: string }[];
+  searchable?: boolean;
+  placeholder?: string;
+};
+
 type BackendInfo = {
   id: string;
   name: string;
@@ -29,6 +43,7 @@ type BackendInfo = {
   steps?: number;
   lang?: string;
   languages?: { id: string; label: string }[];
+  settings?: ExtraSetting[];
   voices: VoiceOption[];
   voiceCount: number;
 };
@@ -232,6 +247,9 @@ let selected = new Set<number>();
 let lastBlocksKey = '';
 let lastBackendsKey = '';
 let lastVariantsKey = '';
+let lastExtraKey = '';
+let isDraggingExtra = new Set<string>();
+let extraPickers: Map<string, CustomPicker> = new Map();
 let isDraggingSpeed = false;
 let isDraggingPause = false;
 let isDraggingStSteps = false;
@@ -488,6 +506,158 @@ function renderKokoroVariants(bk: BackendInfo | undefined, activeVariant: string
   }
 }
 
+function renderExtraSettings(bk: BackendInfo | undefined) {
+  const container = $('backend-extra-settings');
+  const fields = bk?.settings || [];
+  if (!bk || !fields.length) {
+    container.hidden = true;
+    lastExtraKey = '';
+    return;
+  }
+  container.hidden = false;
+  const schemaKey = `${bk.id}::` + fields.map((f) => `${f.key}:${f.type}:${f.label}:${(f.options || []).map((o) => o.value).join(',')}`).join('|');
+  const sendOpt = (key: string, val: unknown, msg?: string) => {
+    void runTool('update_config', { backend_options: { [bk.id]: { [key]: val } } }, msg);
+  };
+
+  if (schemaKey !== lastExtraKey) {
+    lastExtraKey = schemaKey;
+    // Remove stale pickers from global click-close list
+    for (const p of extraPickers.values()) {
+      const idx = allPickers.indexOf(p);
+      if (idx >= 0) allPickers.splice(idx, 1);
+    }
+    extraPickers.clear();
+    container.innerHTML = '';
+
+    for (const f of fields) {
+      if (f.type === 'slider') {
+        const lbl = document.createElement('label');
+        lbl.className = 'field';
+        const head = document.createElement('span');
+        head.className = 'field-head';
+        const nameEl = document.createElement('span');
+        nameEl.textContent = f.label;
+        const valEl = document.createElement('span');
+        valEl.dataset.extraVal = f.key;
+        head.append(nameEl, valEl);
+        const inp = document.createElement('input');
+        inp.type = 'range';
+        inp.min = String(f.min ?? 0);
+        inp.max = String(f.max ?? 1);
+        inp.step = String(f.step ?? 0.05);
+        inp.dataset.extraKey = f.key;
+        inp.addEventListener('pointerdown', () => isDraggingExtra.add(f.key));
+        inp.addEventListener('pointerup', () => isDraggingExtra.delete(f.key));
+        inp.addEventListener('input', () => { valEl.textContent = inp.value; });
+        inp.addEventListener('change', () => {
+          isDraggingExtra.delete(f.key);
+          sendOpt(f.key, Number(inp.value), `${f.label}: ${inp.value}`);
+        });
+        lbl.append(head, inp);
+        container.appendChild(lbl);
+      } else if (f.type === 'toggle') {
+        const lbl = document.createElement('label');
+        lbl.className = 'toggle';
+        const span = document.createElement('span');
+        span.textContent = f.label;
+        const inp = document.createElement('input');
+        inp.type = 'checkbox';
+        inp.dataset.extraKey = f.key;
+        inp.addEventListener('change', () => sendOpt(f.key, inp.checked, `${f.label}: ${inp.checked ? 'On' : 'Off'}`));
+        lbl.append(span, inp);
+        container.appendChild(lbl);
+      } else if (f.type === 'chips') {
+        const wrap = document.createElement('div');
+        wrap.className = 'field';
+        const title = document.createElement('span');
+        title.className = 'section-lbl';
+        title.textContent = f.label;
+        const chips = document.createElement('div');
+        chips.className = 'engine-chips';
+        chips.dataset.extraChips = f.key;
+        for (const opt of f.options || []) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'engine-chip';
+          btn.dataset.val = opt.value;
+          btn.textContent = opt.label;
+          btn.addEventListener('click', () => sendOpt(f.key, opt.value, `${f.label}: ${opt.label}`));
+          chips.appendChild(btn);
+        }
+        wrap.append(title, chips);
+        container.appendChild(wrap);
+      } else if (f.type === 'select') {
+        const wrap = document.createElement('div');
+        wrap.className = 'field';
+        const title = document.createElement('span');
+        title.className = 'section-lbl';
+        title.textContent = f.label;
+        const mount = document.createElement('div');
+        const mountId = `extra-picker-${bk.id}-${f.key}`;
+        mount.id = mountId;
+        wrap.append(title, mount);
+        container.appendChild(wrap);
+        const picker = new CustomPicker(mountId, {
+          searchable: f.searchable ?? (f.options || []).length > 6,
+          placeholder: f.placeholder || 'Select…',
+          onPick: (val) => sendOpt(f.key, val, `${f.label}: ${val}`),
+        });
+        extraPickers.set(f.key, picker);
+      } else if (f.type === 'text') {
+        const lbl = document.createElement('label');
+        lbl.className = 'field';
+        const title = document.createElement('span');
+        title.className = 'section-lbl';
+        title.textContent = f.label;
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.className = 'text-input';
+        inp.placeholder = f.placeholder || '';
+        inp.dataset.extraKey = f.key;
+        inp.addEventListener('change', () => sendOpt(f.key, inp.value.trim(), `${f.label} saved`));
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            inp.blur();
+          }
+        });
+        lbl.append(title, inp);
+        container.appendChild(lbl);
+      }
+      if (f.hint) {
+        const h = document.createElement('div');
+        h.className = 'hint';
+        h.textContent = f.hint;
+        container.appendChild(h);
+      }
+    }
+  }
+
+  for (const f of fields) {
+    if (f.type === 'slider' && !isDraggingExtra.has(f.key)) {
+      const inp = container.querySelector<HTMLInputElement>(`input[data-extra-key="${f.key}"]`);
+      const valEl = container.querySelector<HTMLElement>(`[data-extra-val="${f.key}"]`);
+      if (inp && f.value !== undefined) inp.value = String(f.value);
+      if (valEl && f.value !== undefined) valEl.textContent = String(f.value);
+    } else if (f.type === 'toggle') {
+      const inp = container.querySelector<HTMLInputElement>(`input[data-extra-key="${f.key}"]`);
+      if (inp) inp.checked = Boolean(f.value);
+    } else if (f.type === 'chips') {
+      const chips = container.querySelector<HTMLElement>(`[data-extra-chips="${f.key}"]`);
+      chips?.querySelectorAll<HTMLButtonElement>('.engine-chip').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.val === String(f.value ?? ''));
+      });
+    } else if (f.type === 'select') {
+      const picker = extraPickers.get(f.key);
+      picker?.setOptions(f.options || [], String(f.value ?? ''), f.placeholder || 'Select…');
+    } else if (f.type === 'text') {
+      const inp = container.querySelector<HTMLInputElement>(`input[data-extra-key="${f.key}"]`);
+      if (inp && document.activeElement !== inp) inp.value = String(f.value ?? '');
+    }
+  }
+}
+
 function patchBlocks(blocks: string[], currentIndex: number, pausedIndex: number, isPlaying: boolean, isPaused: boolean) {
   const list = $('blocks-list');
   const key = JSON.stringify(blocks);
@@ -588,6 +758,7 @@ function render(next: State | null | undefined) {
   } else {
     stField.hidden = true;
   }
+  renderExtraSettings(bk);
   $('voice-select-label').textContent = bk ? `${bk.name} Voice (${bk.voiceCount})` : 'Voice';
   voicePicker.setOptions(
     (bk?.voices || []).map((v) => ({ value: v.id, label: v.label, group: v.group })),

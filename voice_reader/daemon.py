@@ -158,6 +158,13 @@ class VoiceDaemon:
             st_bk = self.backends.get("supertonic")
             if st_bk is not None and hasattr(st_bk, "set_params"):
                 st_bk.set_params(steps=int(new_st_steps), lang=str(new_st_lang))
+        if isinstance(patch.get("backend_options"), dict):
+            all_opts = self.cfg.get("backend_options") or {}
+            for bid in patch["backend_options"]:
+                bk = self.backends.get(str(bid))
+                opts = all_opts.get(str(bid))
+                if bk is not None and isinstance(opts, dict):
+                    bk.apply_options(opts)
         self._broadcast()
         return self.get_state()
 

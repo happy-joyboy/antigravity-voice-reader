@@ -143,3 +143,45 @@ def test_daemon_clear_blocks():
     assert st["blocks"] == []
     assert st["activeTitle"] == ""
     assert not st["isPlaying"]
+
+
+def test_custom_backend_autodiscovery_and_options(tmp_path: Path):
+    from voice_reader.backends import create_backends
+    from voice_reader.daemon import VoiceDaemon
+
+    cdir = tmp_path / "custom_backends"
+    cdir.mkdir()
+    (cdir / "my_plug.py").write_text(
+        """
+import numpy as np
+from voice_reader.backends.base import TTSBackend
+
+class PlugBackend(TTSBackend):
+    id = "plug"
+    name = "Plug TTS"
+    def __init__(self):
+        self.gain = 0.5
+    def is_available(self): return True
+    def is_loaded(self): return True
+    def load(self): return True, None
+    def unload(self): pass
+    def list_voices(self): return [{"id": "v1", "label": "Voice 1", "group": "Plug"}]
+    def extra_settings(self):
+        return [{"key": "gain", "label": "Gain", "type": "slider", "min": 0, "max": 1, "step": 0.1, "value": self.gain}]
+    def apply_options(self, options):
+        if "gain" in options:
+            self.gain = float(options["gain"])
+    def synthesize(self, text, voice="v1", speed=1.0):
+        return np.zeros(1200, dtype=np.float32)
+""",
+        encoding="utf-8",
+    )
+
+    cfg = {"backend": "plug", "backend_options": {"plug": {"gain": 0.8}}}
+    bks = create_backends(tmp_path, cfg)
+    assert "plug" in bks
+    assert bks["plug"].status()["settings"][0]["value"] == 0.8
+
+    d = VoiceDaemon(backends={"plug": bks["plug"]})
+    d.update_config({"backend_options": {"plug": {"gain": 0.2}}})
+    assert bks["plug"].status()["settings"][0]["value"] == 0.2

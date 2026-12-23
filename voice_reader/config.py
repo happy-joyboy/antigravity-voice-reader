@@ -31,6 +31,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "show_compose_box": False,
     "replacements": {},
     "strip_patterns": [],
+    "backend_options": {},
 }
 
 
@@ -72,6 +73,10 @@ def migrate_config(raw: dict[str, Any]) -> dict[str, Any]:
         cfg["replacements"] = {str(k): str(v) for k, v in raw["replacements"].items()}
     if isinstance(raw.get("strip_patterns"), list):
         cfg["strip_patterns"] = [str(p) for p in raw["strip_patterns"] if p]
+    if isinstance(raw.get("backend_options"), dict):
+        cfg["backend_options"] = {
+            str(bid): dict(opts) for bid, opts in raw["backend_options"].items() if isinstance(opts, dict)
+        }
     cfg["voices"] = voices
     return cfg
 
@@ -138,6 +143,14 @@ def apply_config_patch(cfg: dict[str, Any], patch: dict[str, Any], valid_backend
         out["replacements"] = {str(k): str(v) for k, v in patch["replacements"].items()}
     if "strip_patterns" in patch and isinstance(patch["strip_patterns"], list):
         out["strip_patterns"] = [str(p) for p in patch["strip_patterns"] if p]
+    if "backend_options" in patch and isinstance(patch["backend_options"], dict):
+        merged = {str(k): dict(v) for k, v in (out.get("backend_options") or {}).items() if isinstance(v, dict)}
+        for bid, opts in patch["backend_options"].items():
+            if isinstance(opts, dict):
+                cur = dict(merged.get(str(bid), {}))
+                cur.update(opts)
+                merged[str(bid)] = cur
+        out["backend_options"] = merged
 
     out["voices"] = voices
     return out
