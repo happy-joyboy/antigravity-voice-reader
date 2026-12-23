@@ -271,6 +271,7 @@
           <span class="section-lbl">Language (31 supported)</span>
           <div id="picker-st-lang"></div>
         </div>
+        <div class="hint">* Want more voices? Drop Voice Builder <code>.json</code> files into <code>models/supertonic_voices/</code>, or ask your AI agent to download &amp; add more voices or engines.</div>
       </div>
 
       <label class="field">
@@ -356,7 +357,8 @@
       <div id="picker-history"></div>
       <div class="row">
         <button id="btn-sel-all" class="btn-sm" type="button">Select All</button>
-        <button id="btn-sel-clear" class="btn-sm" type="button">Clear</button>
+        <button id="btn-sel-clear" class="btn-sm" type="button" title="Uncheck all blocks">Clear</button>
+        <button id="btn-clean-blocks" class="btn-sm btn-danger" type="button" title="Stop playback and flush all loaded blocks" disabled>Clean</button>
         <button id="btn-play-selected" class="btn-sm btn-accent" type="button" disabled>Play Selected</button>
       </div>
       <div id="blocks-list" class="blocks-list">

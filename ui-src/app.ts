@@ -647,6 +647,7 @@ function render(next: State | null | undefined) {
   $('btn-next').toggleAttribute('disabled', !next.blocks.length);
   $('btn-stop').toggleAttribute('disabled', !next.isPlaying && !next.isPaused);
   $('btn-replay').toggleAttribute('disabled', !next.blocks.length);
+  $('btn-clean-blocks').toggleAttribute('disabled', !next.blocks.length);
   $('active-title').textContent = next.activeTitle || 'No reply loaded';
 
   setError(next.lastError || null);
@@ -828,6 +829,10 @@ function wireUI() {
     if (!state) return;
     selected = new Set();
     patchBlocks(state.blocks, state.currentIndex, state.pausedIndex, state.isPlaying, state.isPaused);
+  });
+  $('btn-clean-blocks').addEventListener('click', () => {
+    selected = new Set();
+    void runTool('clear_blocks', {}, 'Flushed blocks');
   });
   $('btn-play-selected').addEventListener('click', () => {
     const idxs = Array.from(selected).sort((a, b) => a - b);

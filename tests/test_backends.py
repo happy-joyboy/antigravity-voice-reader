@@ -131,3 +131,15 @@ def test_dummy_backend_contract_and_wav_export(tmp_path: Path):
     assert info.duration > 0.25
     bk.unload()
     assert not bk.is_loaded()
+
+
+def test_daemon_clear_blocks():
+    from voice_reader.daemon import VoiceDaemon
+
+    d = VoiceDaemon(backends={"dummy": DummyBackend()})
+    d.ingest("First sentence. Second sentence.", title="Test", autoplay=False)
+    assert len(d.blocks) >= 1 and d.active_title == "Test"
+    st = d.clear_blocks()
+    assert st["blocks"] == []
+    assert st["activeTitle"] == ""
+    assert not st["isPlaying"]

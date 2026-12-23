@@ -9,6 +9,15 @@ This document is the single technical reference for AI coding agents and contrib
   - Run heavy/GPU/experimental TTS engines as **external local HTTP servers** (like VOICEVOX), never inside the core `.venv`.
   - Keep modules small, focused, and readable — add new backends in one file rather than scattering engine logic across the daemon or UI.
 
+## Quick Task Routing (Common User Requests)
+
+| User asks for… | Fastest path |
+| --- | --- |
+| *"I want an Arabic / Korean / French / … voice"* | Already built in via **Supertonic 3** (31 languages). Switch `backend` to `"supertonic"` and set `supertonic_lang` to `"ar"` (or `"auto"`). Weights (~400 MB) download on first Load/Play. To add a different Arabic engine (e.g., Nabra-7M ONNX, Piper, `edge-tts`), follow **Recipe A**. |
+| *"I want a custom / cloned voice"* | Drop a Supertonic Voice Builder `.json` file into `models/supertonic_voices/` (auto-discovered under **Custom Voices**), blend Kokoro voices (`af_heart:0.6+bf_emma:0.4`), or add a local cloner backend (Chatterbox Turbo ONNX / ZONOS3-Mini GGUF) via **Recipe A**. |
+| *"Add ElevenLabs / Google Gemini TTS / OpenAI TTS"* | Follow **Recipe A**. Read API keys from `os.environ` (set in `mcp_config.json` `env`, **never** in `config.json`). Request **24 kHz mono PCM or WAV** directly so you don't need `ffmpeg` for MP3 decoding. |
+| *"Don't read citations / brackets / URLs"* | Add regexes to `config.json` `"strip_patterns"` or literal swaps to `"replacements"` (**Recipe B**). |
+
 ## 2. Architecture & Data Flow
 
 ```text
@@ -46,7 +55,7 @@ CLI / REPL (voice_reader/cli.py via ./say or say.cmd)
 | `voice_reader/models.py` | Atomic downloader & registry for Kokoro ONNX weights (`fp32` 311 MB, `int8` 88 MB) | `KOKORO_VARIANTS`, `normalize_variant()`, `kokoro_model_path()`, `installed_kokoro_variants()`, `ensure_kokoro_models()` |
 | `voice_reader/audio.py` | Cross-platform gapless raw float32 PCM streaming | `SAMPLE_RATE` (`24000`), `linux_stream_command()`, `open_audio_stream()` |
 | `voice_reader/player.py` | Thread-safe lookahead player with pause/resume & WAV export | `BlockPlayer`, `save_blocks_wav()`; calls `split_micro_chunks()` for fast TTFB |
-| `voice_reader/daemon.py` | Thin HTTP + SSE server, lazy backend load, idle watchdog, history (last 10) | `VoiceDaemon`, `Handler`, endpoints: `/state`, `/health`, `/events`, `/ingest`, `/play`, `/pause`, `/resume`, `/stop`, `/config`, `/history/select`, `/backend`, `/shutdown` |
+| `voice_reader/daemon.py` | Thin HTTP + SSE server, lazy backend load, idle watchdog, history (last 10) | `VoiceDaemon`, `Handler`, endpoints: `/state`, `/health`, `/events`, `/ingest`, `/play`, `/pause`, `/resume`, `/stop`, `/clear`, `/config`, `/history/select`, `/backend`, `/shutdown` |
 | `voice_reader/hook_stop.py` | Stdlib-only Antigravity `Stop` hook | `find_latest_model_reply()`, `get_full_content()`, `post_ingest()`, `ensure_daemon()`; reads `transcript_full.jsonl` when truncated |
 | `voice_reader/platform_utils.py` | OS-agnostic paths, detached spawning, locking, PID termination, VOICEVOX lookup | `get_app_dir()`, `get_runtime_dir()`, `get_venv_python()`, `detached_popen_kwargs()`, `file_lock()`, `terminate_pid()`, `find_voicevox_bin()` |
 | `voice_reader/cli.py` | CLI & warm REPL sharing the same backends and `BlockPlayer` | `--backend`, `--voice`, `--speed`, `--pause`, `--file`, `--blocks`, `--only`, `--from`, `--out`, `--list`, `--demo`, `--repl`, `--kokoro-model`, `--keep-code`, `--keep-parens`, `--keep-tables` |
@@ -55,7 +64,7 @@ CLI / REPL (voice_reader/cli.py via ./say or say.cmd)
 | `voice_reader/backends/supertonic.py` | In-process Supertonic 3 ONNX backend (31 languages incl. Arabic, 10 voices + custom `.json` styles, on-demand ~400 MB download) | `SupertonicBackend`, `pick_lang()`, `default_supertonic_cache_dir()` |
 | `voice_reader/backends/voicevox.py` | External local HTTP backend for VOICEVOX Engine (`127.0.0.1:50021`) | `VoicevoxBackend` (manages spawn/stop via PID file + `/version`, `/speakers`, `/audio_query`, `/synthesis`) |
 | `voice_reader/backends/__init__.py` | Backend registry | `create_backends(app_dir, cfg)` — register new engines here |
-| `plugin/mcp_server.py` | MCP App server exposing UI resource & app-only tools | `open_voice_reader`, `get_state`, `update_config`, `backend_action`, `ingest_text`, `play_blocks`, `pause_playback`, `resume_playback`, `stop_playback`, `select_history`, `start_daemon`, `shutdown_daemon` |
+| `plugin/mcp_server.py` | MCP App server exposing UI resource & app-only tools (offline backend list is built dynamically via `create_backends()`) | `open_voice_reader`, `get_state`, `update_config`, `backend_action`, `ingest_text`, `play_blocks`, `pause_playback`, `resume_playback`, `stop_playback`, `clear_blocks`, `select_history`, `start_daemon`, `shutdown_daemon` |
 | `plugin/plugin.json` | Antigravity plugin manifest | Name, logo (`assets/logo.svg`), suggested prompts |
 | `plugin/ui/app.html` | **Pre-built** single-file self-contained MCP App HTML | Generated by `ui-src/build.mjs` — commit this so users don't need Node.js |
 | `ui-src/template.html` | UI markup + pure SEP-1865 host-theme CSS | Uses `--color-*` variables, zero hardcoded theme hex colors |
@@ -132,7 +141,7 @@ class MyBackend(TTSBackend):
 "my_engine": MyBackend(),
 ```
 
-The daemon, CLI (`-b my_engine`), UI engine chips, searchable voice picker, **Models & Power** button, and idle watchdog pick it up automatically. For heavy/GPU models, talk to an external local HTTP server like `voicevox.py` instead of adding PyTorch to `pyproject.toml`.
+The daemon, CLI (`-b my_engine`), `plugin/mcp_server.py` offline state, UI engine chips, searchable voice picker, **Models & Power** button, and idle watchdog pick it up automatically — **no other file needs editing**. For heavy/GPU models, talk to an external local HTTP server like `voicevox.py` instead of adding PyTorch to `pyproject.toml`. For cloud APIs (ElevenLabs, Gemini TTS, OpenAI), read API keys from `os.environ` (never `config.json`) and request 24 kHz PCM/WAV directly.
 
 ### Recipe B — Customize Text Cleaning
 - **Zero-code (user `config.json`):**

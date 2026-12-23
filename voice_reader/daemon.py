@@ -268,6 +268,16 @@ class VoiceDaemon:
         self.player.stop()
         return self.get_state()
 
+    def clear_blocks(self) -> dict[str, Any]:
+        self._touch()
+        self.player.stop()
+        with self._lock:
+            self.blocks = []
+            self.active_title = ""
+            self.last_error = None
+        self._broadcast()
+        return self.get_state()
+
     def request_shutdown(self) -> dict[str, Any]:
         with self._lock:
             self._shutting_down = True
@@ -365,6 +375,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(200, DAEMON.resume())
             elif self.path == "/stop":
                 self._send_json(200, DAEMON.stop())
+            elif self.path == "/clear":
+                self._send_json(200, DAEMON.clear_blocks())
             elif self.path == "/config":
                 self._send_json(200, DAEMON.update_config(body))
             elif self.path == "/history/select":

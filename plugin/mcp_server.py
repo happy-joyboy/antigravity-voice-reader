@@ -31,14 +31,8 @@ BASE_DIR = _app_dir()
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from voice_reader.backends.supertonic import SupertonicBackend  # noqa: E402
+from voice_reader.backends import create_backends  # noqa: E402
 from voice_reader.config import apply_config_patch, load_config, save_config  # noqa: E402
-from voice_reader.models import (  # noqa: E402
-    KOKORO_VARIANTS,
-    installed_kokoro_variants,
-    kokoro_model_path,
-    normalize_variant,
-)
 
 CONFIG_PATH = BASE_DIR / "config.json"
 VENV_PYTHON = BASE_DIR / ".venv" / ("Scripts/python.exe" if IS_WINDOWS else "bin/python")
@@ -64,51 +58,17 @@ mcp = MCPServer("voice-reader")
 
 def _offline_state(note: str | None = None) -> dict[str, Any]:
     cfg = load_config(CONFIG_PATH)
-    models_dir = BASE_DIR / "models"
-    variant = normalize_variant(cfg.get("kokoro_variant", "fp32"))
-    installed = set(installed_kokoro_variants(models_dir))
-    voices_ok = (models_dir / "voices-v1.0.bin").exists() and (models_dir / "voices-v1.0.bin").stat().st_size > 0
-    model_path = kokoro_model_path(models_dir, variant)
-    kk_available = model_path.exists() and model_path.stat().st_size > 0 and voices_ok
+    backends = []
+    for bk in create_backends(BASE_DIR, cfg).values():
+        st = bk.status()
+        st["loaded"] = False
+        backends.append(st)
     return {
         "ok": True,
         "daemonOnline": False,
         "idleSecondsLeft": None,
         "config": cfg,
-        "backends": [
-            {
-                "id": "kokoro",
-                "name": "Kokoro-82M",
-                "available": kk_available,
-                "canDownload": True,
-                "loaded": False,
-                "loadLabel": "Load",
-                "unloadLabel": "Unload",
-                "variant": variant,
-                "loadedVariant": None,
-                "installedVariants": sorted(installed),
-                "variants": [
-                    {
-                        "id": vid,
-                        "label": info["label"],
-                        "sizeMb": info["size_mb"],
-                        "installed": vid in installed,
-                    }
-                    for vid, info in KOKORO_VARIANTS.items()
-                ],
-                "voices": [],
-                "voiceCount": 0,
-            },
-            {
-                **SupertonicBackend(
-                    BASE_DIR,
-                    steps=int(cfg.get("supertonic_steps", 8)),
-                    lang=str(cfg.get("supertonic_lang", "auto")),
-                ).status(),
-                "loaded": False,
-            },
-            {"id": "voicevox", "name": "VOICEVOX", "available": False, "loaded": False, "loadLabel": "Start", "unloadLabel": "Stop", "voices": [], "voiceCount": 0},
-        ],
+        "backends": backends,
         "blocks": [],
         "activeTitle": "Server is off",
         "history": [],
@@ -270,6 +230,12 @@ def resume_playback() -> types.CallToolResult:
 def stop_playback() -> types.CallToolResult:
     data, err = _http("POST", "/stop", {}, timeout=2.0)
     return _wrap("Stopped.", data, err)
+
+
+@mcp.tool(name="clear_blocks", title="Clean blocks", description="Stop playback and flush all loaded blocks.", meta=APP_ONLY)
+def clear_blocks() -> types.CallToolResult:
+    data, _ = _http("POST", "/clear", {}, timeout=2.0)
+    return _wrap("Flushed blocks.", data, None) if data else _wrap("Flushed (server off).", _offline_state(), None)
 
 
 @mcp.tool(name="select_history", title="Select history", description="Load a prior reply from history.", meta=APP_ONLY)
