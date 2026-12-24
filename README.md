@@ -1,6 +1,8 @@
-# Voice Reader
+# Voice Reader for Antigravity
 
-Cross-platform (**Linux, macOS, Windows**) local read-aloud engine powered by **Kokoro-82M** (54 voices + voice blending), optional **VOICEVOX**, and zero-edit drop-in **custom backends**, wired into **Antigravity** via a theme-synced MCP App side pane and sidebar.
+> **Antigravity Plugin:** Built specifically for **Google Antigravity** (uses Antigravity's plugin system, `after_model` stop hooks, and SEP-1865 MCP App side pane/sidebar). It is **not** a general-purpose browser or OS-wide TTS app — though the bundled `./say` CLI can also be run standalone from the terminal.
+
+Cross-platform (**Linux, macOS, Windows**) local read-aloud plugin powered by **Kokoro-82M** (54 voices + voice blending), optional **VOICEVOX**, and zero-edit drop-in **custom backends**, with a theme-synced side pane and sidebar UI.
 
 > **Using an AI coding agent?** Point it to [`AGENTS.md`](AGENTS.md) for the complete file map, backend contract, invariants, extension recipes, limitations, and verification commands.
 
@@ -28,15 +30,15 @@ Cross-platform (**Linux, macOS, Windows**) local read-aloud engine powered by **
 
 ### Linux / macOS
 ```bash
-git clone https://github.com/happy-joyboy/voice-reader.git voice-reader
-cd voice-reader
+git clone https://github.com/happy-joyboy/antigravity-voice-reader.git antigravity-voice-reader
+cd antigravity-voice-reader
 ./install.sh
 ```
 
 ### Windows (PowerShell)
 ```powershell
-git clone https://github.com/happy-joyboy/voice-reader.git voice-reader
-cd voice-reader
+git clone https://github.com/happy-joyboy/antigravity-voice-reader.git antigravity-voice-reader
+cd antigravity-voice-reader
 .\install.ps1
 ```
 

@@ -1,6 +1,6 @@
-# AGENTS.md — Voice Reader Architecture & Extension Guide
+# AGENTS.md — Voice Reader for Antigravity (Architecture & Extension Guide)
 
-This document is the single technical reference for AI coding agents and contributors working on **Voice Reader**. Read this before modifying code so you follow existing contracts and avoid rebuilding pieces that already exist.
+This document is the single technical reference for AI coding agents and contributors working on **Voice Reader for Antigravity**. Read this before modifying code so you follow existing contracts and avoid rebuilding pieces that already exist.
 
 ## 1. Purpose & Design Philosophy
 - **Goal:** Lightweight, cross-platform (**Linux, macOS, Windows**) local read-aloud engine + theme-synced **Antigravity MCP App** side pane and sidebar.
