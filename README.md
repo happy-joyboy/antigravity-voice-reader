@@ -60,7 +60,7 @@ On Windows, replace `./say` with `.\say.cmd`.
 ## Configuration (`config.json`)
 | Key | Default | Description |
 | --- | --- | --- |
-| `auto_read` | `false` | Auto-play new replies (when `false`, replies still load into blocks). |
+| `auto_read` | `true` | Auto-play new replies (when `false`, replies still load into blocks). |
 | `backend` | `"kokoro"` | Active TTS backend ID (`"kokoro"`, `"voicevox"`, or custom). |
 | `kokoro_variant` | `"fp32"` | Kokoro ONNX precision (`"fp32"` 311 MB or `"int8"` 88 MB). |
 | `voices` | `{"kokoro": "af_bella", "voicevox": "3"}` | Last selected voice ID per backend. |

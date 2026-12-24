@@ -197,7 +197,7 @@ class VoiceDaemon:
         )
         if not blocks:
             return self.get_state()
-        should_play = bool(self.cfg.get("auto_read", False)) if autoplay is None else bool(autoplay)
+        should_play = bool(self.cfg.get("auto_read", True)) if autoplay is None else bool(autoplay)
         label = title.strip() or (blocks[0][:42] + ("…" if len(blocks[0]) > 42 else ""))
         entry = {"id": uuid.uuid4().hex[:8], "title": label, "preview": blocks[0][:100], "blocks": blocks, "ts": int(time.time())}
         with self._lock:

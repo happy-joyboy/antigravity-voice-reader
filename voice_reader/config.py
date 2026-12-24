@@ -10,7 +10,7 @@ from typing import Any
 MINI_ART_STYLES = ("graffiti", "cassette", "vinyl", "cat", "wave")
 
 DEFAULT_CONFIG: dict[str, Any] = {
-    "auto_read": False,
+    "auto_read": True,
     "backend": "kokoro",
     "kokoro_variant": "fp32",
     "voices": {
