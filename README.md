@@ -6,6 +6,8 @@ Cross-platform (**Linux, macOS, Windows**) local read-aloud engine powered by **
 
 ![Voice Reader Live Demo](assets/demo.gif)
 
+> **Watch with sound:** [voice-reader-demo.mp4](assets/voice-reader-demo.mp4) *(full 45s demo with Kokoro-82M & VOICEVOX audio)*
+
 ## Screenshots
 
 | Smart Cleaning & Reading Blocks | Settings, INT8 & Engine Switcher | Mini Mode · 5 Live ASCII Visualizers |
